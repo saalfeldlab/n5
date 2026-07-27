@@ -19,11 +19,11 @@ public interface DatasetCodecInfo extends CodecInfo {
 	 * <p>
 	 * A dataset codec is not necessarily applied to blocks of the dataset's own data
 	 * type: an earlier codec in the chain may have changed it. {@code sourceDataType}
-	 * is the type of the blocks this codec will actually be handed when encoding.
+	 * is the type of the source blocks this codec will receive encoding.
 	 * <p>
 	 * The default implementation ignores it and delegates to {@link #create(DatasetAttributes)},
 	 * which is correct only for a codec that is first in the chain. Implementations whose
-	 * behaviour depends on the input type should override this.
+	 * behavior depends on the input type should override this.
 	 *
 	 * @param attributes
 	 *            the dataset attributes
@@ -42,10 +42,10 @@ public interface DatasetCodecInfo extends CodecInfo {
 	 * <p>
 	 * The default implementation is the identity, which is correct for every
 	 * type-preserving codec. Only a codec that converts between data types (such as
-	 * {@code cast_value}) needs to override it.
+	 * {@link CastValueCodec}) needs to override it.
 	 *
 	 * @param dataType
-	 *            the data type of the blocks passed to encode
+	 *            the data type of the source blocks passed to encode
 	 * @return the data type of the blocks returned by encode
 	 */
 	default DataType encodedDataType(final DataType dataType) {
