@@ -238,10 +238,10 @@ public class DatasetAttributes implements Serializable {
 		if (datasetCodecInfos != null) {
 
 			// The data type stored on disk may differ from the block data type
-			// (e.g. due to presence of aCastValueCodec)
+			// (e.g. due to presence of a CastValueCodec)
 			// infer the source data type for each DatasetCodec in the chain
 			final DataType[] sourceDataTypes = new DataType[datasetCodecInfos.length];
-			DataType current = attributes.getDataType();
+			DataType currentDataType = attributes.getDataType();
 
 			// Likewise, the shape of the blocks a codec receives may differ from the
 			// chunk size (e.g. after a transpose or reshape)
@@ -253,8 +253,8 @@ public class DatasetAttributes implements Serializable {
 			// (the order the zarr v3 spec lists codecs in). Walk the types the same way:
 			// sourceDataTypes[i] is the type of the blocks codec i is handed on encode.
 			for (int i = 0; i < datasetCodecInfos.length; ++i) {
-				sourceDataTypes[i] = current;
-				current = datasetCodecInfos[i].encodedDataType(current);
+				sourceDataTypes[i] = currentDataType;
+				currentDataType = datasetCodecInfos[i].encodedDataType(currentDataType);
 
 				sourceBlockSizes[i] = SourceBlockSize.of(attributes.getDimensions(), chunkSize, upstream);
 				final DatasetCodecInfo info = datasetCodecInfos[i];
