@@ -2,8 +2,11 @@ package org.janelia.saalfeldlab.n5;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonIOException;
+import com.google.gson.JsonParseException;
 import java.io.UncheckedIOException;
 import org.janelia.saalfeldlab.n5.N5Exception.N5IOException;
+import org.janelia.saalfeldlab.n5.N5Exception.N5JsonParseException;
 import org.janelia.saalfeldlab.n5.N5Path.N5DirectoryPath;
 import org.janelia.saalfeldlab.n5.N5Path.N5FilePath;
 import org.janelia.saalfeldlab.n5.readdata.ReadData;
@@ -32,8 +35,13 @@ public class KeyValueRootHierarchyStore implements HierarchyStore {
 			return GsonUtils.readAttributes(readData, gson);
 		} catch (final N5Exception.N5NoSuchKeyException e) {
 			return null;
-		} catch (final UncheckedIOException | N5IOException e) {
+		} catch (final UncheckedIOException | N5IOException | JsonIOException e) {
+			// NB: JsonIOException (a JsonParseException) is how Gson reports an
+			// IOException of the underlying reader, so it is an IO error, not a
+			// parse error.
 			throw new N5IOException("Failed to read attributes from " + attributesPath, e);
+		} catch (final JsonParseException e) {
+			throw new N5JsonParseException("Failed to parse attributes from " + attributesPath, e);
 		}
 	}
 

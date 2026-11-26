@@ -3,6 +3,7 @@ package org.janelia.saalfeldlab.n5;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import org.janelia.saalfeldlab.n5.N5Exception.N5IOException;
+import org.janelia.saalfeldlab.n5.N5Exception.N5JsonParseException;
 import org.janelia.saalfeldlab.n5.N5Path.N5DirectoryPath;
 
 /**
@@ -43,7 +44,9 @@ public interface HierarchyStore {
 	 * @return the attributes as a json element, or {@code null} if the attributes file does not exist
 	 *
 	 * @throws N5IOException
-	 * 		if an error occurs while reading the attributes
+	 * 		if an error occurs while reading the attributes file
+	 * @throws N5JsonParseException
+	 * 		if the attributes file can be read but is not valid json
 	 * @see GsonN5Reader#getAttributes
 	 */
 	JsonElement readAttributesJson(
