@@ -7,6 +7,7 @@ import com.google.gson.JsonParseException;
 import java.io.UncheckedIOException;
 import org.janelia.saalfeldlab.n5.N5Exception.N5IOException;
 import org.janelia.saalfeldlab.n5.N5Exception.N5JsonParseException;
+import org.janelia.saalfeldlab.n5.N5Exception.N5NoSuchKeyException;
 import org.janelia.saalfeldlab.n5.N5Path.N5DirectoryPath;
 import org.janelia.saalfeldlab.n5.N5Path.N5FilePath;
 import org.janelia.saalfeldlab.n5.readdata.ReadData;
@@ -52,7 +53,7 @@ public class KeyValueRootHierarchyStore implements HierarchyStore {
 	}
 
 	@Override
-	public String[] listDirectories(final N5DirectoryPath path) throws N5IOException {
+	public String[] listDirectories(final N5DirectoryPath path) throws N5IOException, N5NoSuchKeyException {
 
 		return kvr.listDirectories(path);
 	}

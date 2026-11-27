@@ -92,13 +92,14 @@ public class KeyValueRootHierarchyStoreTest {
 
 	/**
 	 * A missing attributes file reads as {@code null}: the group does not
-	 * exist, or has no attributes file.
+	 * exist, is a regular file (or underneath one), or has no attributes file.
 	 */
 	@Test
 	public void testMissingAttributesFile() throws IOException {
 
+		Files.write(root.resolve("afile"), new byte[]{1, 2, 3});
 		Files.createDirectories(root.resolve("noattrs"));
-		for (final String group : new String[]{"missing", "missing/deeper", "noattrs"})
+		for (final String group : new String[]{"missing", "missing/deeper", "afile", "afile/deeper", "noattrs"})
 			assertMissing(group);
 	}
 

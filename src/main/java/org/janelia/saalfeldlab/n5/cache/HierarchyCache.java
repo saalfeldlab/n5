@@ -367,7 +367,7 @@ public class HierarchyCache implements HierarchyStore {
 	}
 
 	@Override
-	public String[] listDirectories(final N5DirectoryPath path) throws N5IOException {
+	public String[] listDirectories(final N5DirectoryPath path) throws N5IOException, N5NoSuchKeyException {
 
 		final CacheInfoDirectory info = getOrCreate(path);
 		synchronized (info) {

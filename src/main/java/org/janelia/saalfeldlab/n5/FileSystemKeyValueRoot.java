@@ -11,6 +11,7 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
@@ -96,10 +97,13 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 	@Override
 	public long size(final N5FilePath normalPath) throws N5IOException {
 
+		final Path path = resolve(normalPath);
 		try {
-			return Files.size(resolve(normalPath));
-		} catch (IOException e) {
-			throw new N5IOException(e);
+			return Files.size(path);
+		} catch (final IOException e) {
+			if (isNoSuchKey(path, e))
+				throw new N5NoSuchKeyException("No such file: " + normalPath, e);
+			throw new N5IOException("Failed to get size of " + normalPath, e);
 		}
 	}
 
@@ -122,9 +126,12 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 					.filter(Files::isDirectory)
 					.map(a -> path.relativize(a).toString())
 					.toArray(String[]::new);
-		} catch (NoSuchFileException e) {
-			throw new N5NoSuchKeyException("No such file", e);
-		} catch (IOException | UncheckedIOException e) {
+		} catch (final NoSuchFileException | NotDirectoryException e) {
+			// NB: Listing a regular file, or a path underneath one, fails with
+			// NotDirectoryException. That is a missing directory, consistent
+			// with isDirectory() == false.
+			throw new N5NoSuchKeyException("No such directory: " + normalPath, e);
+		} catch (final IOException | UncheckedIOException e) {
 			throw new N5IOException("Failed to list directories", e);
 		}
 	}
@@ -191,11 +198,46 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 
 		try {
 			return fileKeyLockManager.lockForReading(path);
-		} catch (final NoSuchFileException e) {
-			throw new N5NoSuchKeyException("No such file", e);
-		} catch (IOException | UncheckedIOException e) {
+		} catch (final IOException | UncheckedIOException e) {
+			if (isNoSuchKey(path, e))
+				throw new N5NoSuchKeyException("No such file", e);
 			throw new N5IOException("Failed to lock file for reading: " + path, e);
 		}
+	}
+
+	/**
+	 * Whether the exception {@code e}, thrown when opening (or stat-ing) {@code
+	 * path} for reading, means that there is no file at {@code path}.
+	 * <p>
+	 * That is the case for {@link NoSuchFileException}, but also if an
+	 * ancestor of {@code path} is known not to be a directory, that is, it
+	 * does not exist, or it exists and is something else (e.g., a regular
+	 * file): Opening {@code "a/b"} where {@code "a"} is a regular file fails
+	 * with {@link FileSystemException}. (On Windows, it is a {@code
+	 * NoSuchFileException} already.)
+	 * <p>
+	 * The nearest ancestor whose state can be determined decides. If it is a
+	 * directory, then the failure has another cause (e.g., access denied, or a
+	 * symbolic link loop), and this method returns {@code false}. (The failure
+	 * should be reported as an IO error.)
+	 * <p>
+	 * NB: Ancestors whose state cannot be determined (both {@link Files#exists}
+	 * and {@link Files#notExists} are {@code false}) are skipped. Up to (at
+	 * least) Java 24, that includes {@code "a/b"} for the parent of {@code
+	 * "a/b/c"}, where {@code "a"} is a regular file ({@code ENOTDIR}); Java 25
+	 * reports it as not existing.
+	 */
+	private static boolean isNoSuchKey(final Path path, final Exception e) {
+
+		if (e instanceof NoSuchFileException)
+			return true;
+		for (Path p = path.getParent(); p != null; p = p.getParent()) {
+			if (Files.isDirectory(p))
+				return false;
+			if (Files.exists(p) || Files.notExists(p))
+				return true;
+		}
+		return false;
 	}
 
 	private LockedFileChannel lockForWriting(final Path path) throws N5IOException {
@@ -384,7 +426,9 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 
 			try {
 				return Files.size(path);
-			} catch (IOException e) {
+			} catch (final IOException e) {
+				if (isNoSuchKey(path, e))
+					throw new N5NoSuchKeyException("No such file", e);
 				throw new N5IOException(e);
 			}
 		}
@@ -413,9 +457,9 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 				channel.read(buf);
 				return ReadData.from(data);
 
-			} catch (final NoSuchFileException e) {
-				throw new N5NoSuchKeyException("No such file", e);
-			} catch (IOException | UncheckedIOException e) {
+			} catch (final IOException | UncheckedIOException e) {
+				if (isNoSuchKey(path, e))
+					throw new N5NoSuchKeyException("No such file", e);
 				throw new N5IOException(e);
 			}
 		}
