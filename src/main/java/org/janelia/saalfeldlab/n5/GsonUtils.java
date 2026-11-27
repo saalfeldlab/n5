@@ -1,5 +1,6 @@
 package org.janelia.saalfeldlab.n5;
 
+import com.google.gson.JsonIOException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
@@ -10,6 +11,7 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import org.janelia.saalfeldlab.n5.N5Exception.N5IOException;
 import org.janelia.saalfeldlab.n5.N5Exception.N5JsonParseException;
@@ -33,12 +35,22 @@ public interface GsonUtils {
 
 	/**
 	 * Reads the attributes json from a given {@link Reader}.
+	 * <p>
+	 * Any json value is returned as is, so this may be a non-object,
+	 * including {@link com.google.gson.JsonNull} for the json literal
+	 * {@code null}. Requiring a {@link JsonObject} is up to the caller (see
+	 * {@link #asJsonObject}).
 	 *
 	 * @param reader
 	 *            the reader
 	 * @param gson
 	 * 			  to parse Json from the {@code reader}
-	 * @return the root {@link JsonObject} of the attributes
+	 * @return the root json element of the attributes, or {@code null} if the
+	 * 			  document is empty (or whitespace-only)
+	 * @throws JsonSyntaxException
+	 * 			  if the json cannot be parsed
+	 * @throws JsonIOException
+	 * 			  if reading from {@code reader} fails
 	 */
 	static JsonElement readAttributes(final Reader reader, final Gson gson) {
 
@@ -47,12 +59,24 @@ public interface GsonUtils {
 
 	/**
 	 * Reads the attributes json from a given {@link ReadData}.
+	 * <p>
+	 * Any json value is returned as is, so this may be a non-object,
+	 * including {@link com.google.gson.JsonNull} for the json literal
+	 * {@code null}. Requiring a {@link JsonObject} is up to the caller (see
+	 * {@link #asJsonObject}).
 	 *
 	 * @param readData
 	 *            the JSON
 	 * @param gson
 	 * 			  to parse Json from the {@code readData}
-	 * @return the root {@link JsonObject} of the attributes
+	 * @return the root json element of the attributes, or {@code null} if the
+	 * 			  document is empty (or whitespace-only)
+	 * @throws JsonSyntaxException
+	 * 			  if the json cannot be parsed
+	 * @throws JsonIOException
+	 * 			  if reading from {@code readData} fails
+	 * @throws N5IOException
+	 * 			  if {@code readData} cannot be materialized
 	 */
 	static JsonElement readAttributes(final ReadData readData, final Gson gson) {
 
@@ -606,7 +630,7 @@ public interface GsonUtils {
 			final Gson gson,
 			final ReadData readData,
 			final Class<T> classOfT) throws JsonSyntaxException, IllegalStateException, N5IOException {
-		return gson.fromJson(new InputStreamReader(readData.inputStream()), classOfT);
+		return gson.fromJson(new InputStreamReader(readData.inputStream(), StandardCharsets.UTF_8), classOfT);
 	}
 
 	static JsonElement insertAttributes(JsonElement root, final Map<String, ?> attributes, final Gson gson) {
@@ -648,5 +672,40 @@ public interface GsonUtils {
 			pathToken = pathToken.next();
 		}
 		return root;
+	}
+
+	/**
+	 * Helper that returns {@code json} as a {@link JsonObject}, or throws if
+	 * it isn't one.
+	 * <p>
+	 * {@code null} is passed through.
+	 * If {@code json} is a {@code JsonObject} it is returned as one.
+	 * Anything else (an array, a primitive, or {@code JsonNull}) throws.
+	 *
+	 * @param json
+	 * 		the json element, may be {@code null}
+	 * @param context
+	 * 		describes where {@code json} comes from, for the exception message
+	 * 		(e.g., the attributes file). It is only called if {@code json} is
+	 * 		rejected. May be {@code null}.
+	 *
+	 * @return {@code json} as a {@code JsonObject}, or {@code null} if {@code
+	 * 		json} is {@code null}
+	 *
+	 * @throws N5JsonParseException
+	 * 		if {@code json} is neither {@code null} nor a json object.
+	 */
+	static JsonObject asJsonObject(
+			final JsonElement json,
+			final Supplier<String> context) throws N5JsonParseException {
+
+		if (json == null)
+			return null;
+		if (!json.isJsonObject()) {
+			throw new N5JsonParseException(String.format("Expected JSON object%s, got %s",
+					context == null ? "" : " in " + context.get(),
+					json.isJsonNull() ? "null" : json.isJsonArray() ? "an array" : "a primitive"));
+		}
+		return json.getAsJsonObject();
 	}
 }

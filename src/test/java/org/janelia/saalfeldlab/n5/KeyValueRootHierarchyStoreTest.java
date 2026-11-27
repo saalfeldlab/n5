@@ -2,10 +2,12 @@ package org.janelia.saalfeldlab.n5;
 
 import static org.janelia.saalfeldlab.n5.N5Asserts.assertIOError;
 import static org.janelia.saalfeldlab.n5.N5KeyValueReader.ATTRIBUTES_JSON;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -139,5 +141,28 @@ public class KeyValueRootHierarchyStoreTest {
 		writeAttributesFile("whitespace", " \n\t");
 		for (final String group : new String[]{"empty", "whitespace"})
 			assertParseError(group);
+	}
+
+	/**
+	 * {@link HierarchyStore#readAttributesJson} returns any json value as is.
+	 * (Requiring a json object is up to the caller, see {@link
+	 * GsonUtils#asJsonObject}.)
+	 */
+	@Test
+	public void testNonObjectAttributesFile() throws IOException {
+
+		final String[][] nonObjects = {{"array", "[1,2]"}, {"primitive", "42"}, {"jsonnull", "null"}};
+		for (final String[] c : nonObjects)
+			writeAttributesFile(c[0], c[1]);
+		writeAttributesFile("object", "{\"a\":1}");
+
+		for (int i = 0; i < 2; i++) {
+			for (final String[] c : nonObjects) {
+				final N5DirectoryPath path = N5DirectoryPath.of(c[0]);
+				assertEquals(c[0], JsonParser.parseString(c[1]), store.readAttributesJson(path, ATTRIBUTES_JSON, gson));
+			}
+			final N5DirectoryPath object = N5DirectoryPath.of("object");
+			assertEquals(JsonParser.parseString("{\"a\":1}"), store.readAttributesJson(object, ATTRIBUTES_JSON, gson));
+		}
 	}
 }
