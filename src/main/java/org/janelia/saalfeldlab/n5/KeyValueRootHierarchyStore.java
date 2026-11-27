@@ -32,9 +32,10 @@ public class KeyValueRootHierarchyStore implements HierarchyStore {
 			final Gson gson) throws N5IOException {
 
 		final N5FilePath attributesPath = parent.resolve(filename).asFile();
+		final JsonElement json;
 		try (final VolatileReadData readData = kvr.createReadData(attributesPath);) {
-			return GsonUtils.readAttributes(readData, gson);
-		} catch (final N5Exception.N5NoSuchKeyException e) {
+			json = GsonUtils.readAttributes(readData, gson);
+		} catch (final N5NoSuchKeyException e) {
 			return null;
 		} catch (final UncheckedIOException | N5IOException | JsonIOException e) {
 			// NB: JsonIOException (a JsonParseException) is how Gson reports an
@@ -44,6 +45,11 @@ public class KeyValueRootHierarchyStore implements HierarchyStore {
 		} catch (final JsonParseException e) {
 			throw new N5JsonParseException("Failed to parse attributes from " + attributesPath, e);
 		}
+		// NB: Gson parses an empty (or whitespace-only) document to null. That
+		// cannot be parsed as json, and must not be confused with a missing file.
+		if (json == null)
+			throw new N5JsonParseException("Empty attributes file " + attributesPath);
+		return json;
 	}
 
 	@Override

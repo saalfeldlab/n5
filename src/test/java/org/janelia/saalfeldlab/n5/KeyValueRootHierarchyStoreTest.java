@@ -127,4 +127,17 @@ public class KeyValueRootHierarchyStoreTest {
 		for (final String group : new String[]{"malformed", "truncated", "trailing"})
 			assertParseError(group);
 	}
+
+	/**
+	 * An empty (or whitespace-only) attributes file cannot be parsed as json,
+	 * and must not be confused with a missing attributes file.
+	 */
+	@Test
+	public void testEmptyAttributesFile() throws IOException {
+
+		writeAttributesFile("empty", "");
+		writeAttributesFile("whitespace", " \n\t");
+		for (final String group : new String[]{"empty", "whitespace"})
+			assertParseError(group);
+	}
 }
