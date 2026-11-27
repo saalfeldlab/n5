@@ -3,6 +3,7 @@ package org.janelia.saalfeldlab.n5.readdata;
 import java.io.Closeable;
 import java.util.Collection;
 import org.janelia.saalfeldlab.n5.N5Exception.N5IOException;
+import org.janelia.saalfeldlab.n5.N5Exception.N5NoSuchKeyException;
 
 /**
  * A lazy reading strategy for lazy, partial reading of data from some source.
@@ -31,8 +32,10 @@ public interface LazyRead extends Closeable {
 	 * @return a materialized {@link ReadData} instance containing the requested
 	 * data
 	 *
+	 * @throws N5NoSuchKeyException
+	 * 		if the data source does not exist
 	 * @throws N5IOException
-	 * 		if any I/O error occurs
+	 * 		if an I/O error occurs while reading the data source
 	 */
 	ReadData materialize(long offset, long length) throws N5IOException;
 
@@ -41,6 +44,8 @@ public interface LazyRead extends Closeable {
 	 *
 	 * @return the size of the data source in bytes
 	 *
+	 * @throws N5NoSuchKeyException
+	 * 		if the data source does not exist
 	 * @throws N5IOException
 	 * 		if an I/O error occurs while trying to get the length
 	 */
@@ -54,8 +59,10 @@ public interface LazyRead extends Closeable {
 	 * @param ranges
 	 * 		slice ranges to prefetch
 	 *
+	 * @throws N5NoSuchKeyException
+	 * 		if trying to access the data source and it does not exist
 	 * @throws N5IOException
-	 * 		if any I/O error occurs
+	 * 		if an I/O error occurs while reading the data source
 	 */
 	default void prefetch(final Collection<? extends Range> ranges) throws N5IOException {
 	}

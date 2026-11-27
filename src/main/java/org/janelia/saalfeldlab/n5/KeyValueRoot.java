@@ -17,6 +17,13 @@ import org.janelia.saalfeldlab.n5.readdata.VolatileReadData;
  * reduce the implementation burden for backends lacking a {@link FileSystem}
  * implementation (such as AWS-S3).
  * <p>
+ * A path <em>does not exist</em> if nothing is stored at it, or if one of its
+ * parents is not a directory (e.g., {@code "a/b"} where {@code "a"} is a
+ * file). Where the backend has symbolic links, they are followed. Operations
+ * that report a missing path do so with {@link N5NoSuchKeyException}. If it
+ * cannot be determined whether a path exists (e.g., access is denied), that
+ * is reported as an {@link N5IOException}, not as a missing path.
+ * <p>
  * TODO: This is intended to eventually fully replace {@link KeyValueAccess}.
  */
 public interface KeyValueRoot {
@@ -38,7 +45,7 @@ public interface KeyValueRoot {
 	 * Implementations should read lazily if possible. Consumers may call {@link
 	 * ReadData#materialize()} to force a read operation if needed.
 	 * <p>
-	 * If supported by this KeyValueAccess implementation, partial reads are
+	 * If supported by this KeyValueRoot implementation, partial reads are
 	 * possible by {@link ReadData#slice slicing} the returned {@code ReadData}.
 	 * <p>
 	 * The resulting {@code VolatileReadData} is potentially lazy. If the requested
@@ -51,11 +58,13 @@ public interface KeyValueRoot {
 	 *
 	 * @return a ReadData
 	 *
+	 * @throws N5NoSuchKeyException
+	 * 		if the key does not exist (implementations may defer this to materializing the returned ReadData)
 	 * @throws N5IOException
 	 * 		if an error occurs
 	 */
 //	TODO: rename to just "read" ??
-	VolatileReadData createReadData(N5FilePath normalPath) throws N5IOException;
+	VolatileReadData createReadData(N5FilePath normalPath) throws N5IOException, N5NoSuchKeyException;
 
 	/**
 	 * Test whether the path exists and is a directory.
@@ -104,10 +113,12 @@ public interface KeyValueRoot {
 	 *
 	 * @return the size of the object in bytes.
 	 *
+	 * @throws N5NoSuchKeyException
+	 * 		if the given path does not exist
 	 * @throws N5IOException
 	 * 		if an error occurs
 	 */
-	long size(N5FilePath normalPath) throws N5IOException;
+	long size(N5FilePath normalPath) throws N5IOException, N5NoSuchKeyException;
 
 	/**
 	 * Write {@code data} to the given {@code normalPath}.
@@ -133,11 +144,11 @@ public interface KeyValueRoot {
 	 * @return the directories (relative to {@code normalPath})
 	 *
 	 * @throws N5NoSuchKeyException
-	 * 		if the given path does not exist
+	 * 		if the given path does not exist or is not a directory
 	 * @throws N5IOException
 	 * 		if an error occurs during listing
 	 */
-	String[] listDirectories(N5DirectoryPath normalPath) throws N5IOException;
+	String[] listDirectories(N5DirectoryPath normalPath) throws N5IOException, N5NoSuchKeyException;
 
 	/**
 	 * Create a directory and all parent paths along the way. The directory

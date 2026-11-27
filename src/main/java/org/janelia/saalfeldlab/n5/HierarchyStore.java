@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import org.janelia.saalfeldlab.n5.N5Exception.N5IOException;
 import org.janelia.saalfeldlab.n5.N5Exception.N5JsonParseException;
+import org.janelia.saalfeldlab.n5.N5Exception.N5NoSuchKeyException;
 import org.janelia.saalfeldlab.n5.N5Path.N5DirectoryPath;
 
 /**
@@ -78,13 +79,13 @@ public interface HierarchyStore {
 	 *
 	 * @return list of children
 	 *
-	 * @throws N5Exception.N5NoSuchKeyException
-	 * 		if the given path does not exist
+	 * @throws N5NoSuchKeyException
+	 * 		if the given path does not exist or is not a directory
 	 * @throws N5IOException
 	 * 		if an error occurs during listing
 	 * @see N5Reader#list
 	 */
-	String[] listDirectories(N5DirectoryPath path) throws N5IOException;
+	String[] listDirectories(N5DirectoryPath path) throws N5IOException, N5NoSuchKeyException;
 
 
 	// ┌───────────────────────────────────────────────────────────────────────┐
