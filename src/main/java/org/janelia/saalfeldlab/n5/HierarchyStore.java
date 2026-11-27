@@ -42,18 +42,26 @@ public interface HierarchyStore {
 	 * @param filename
 	 * 		filename of the attributes file
 	 *
-	 * @return the attributes as a json element, or {@code null} if the attributes file does not exist
+	 * @return the attributes as a json element, or {@code null} if the
+	 * 		attributes file does not exist. Any json value is returned as is, so
+	 * 		this may be a non-object, including {@link com.google.gson.JsonNull}
+	 * 		for a file containing the json literal {@code null}.
 	 *
 	 * @throws N5IOException
 	 * 		if an error occurs while reading the attributes file
 	 * @throws N5JsonParseException
-	 * 		if the attributes file can be read but is not valid json
+	 * 		if the attributes file can be read but is empty.
+	 * 		if the attributes file can be read but cannot be parsed as json.
+	 * 		Parsing is lenient (Gson's default), so some non-standard json,
+	 * 		such as comments or unquoted names, is accepted. Content after the
+	 * 		json value (other than whitespace) is not.
+	 *
 	 * @see GsonN5Reader#getAttributes
 	 */
 	JsonElement readAttributesJson(
 			N5DirectoryPath parent,
 			String filename,
-			Gson gson) throws N5IOException;
+			Gson gson) throws N5IOException, N5JsonParseException;
 
 	/**
 	 * Query whether a directory exists in this container.
