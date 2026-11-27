@@ -4,7 +4,10 @@ import static org.janelia.saalfeldlab.n5.N5Asserts.assertIOError;
 import static org.janelia.saalfeldlab.n5.N5KeyValueReader.ATTRIBUTES_JSON;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
+import org.janelia.saalfeldlab.n5.N5Exception.N5JsonParseException;
 import org.janelia.saalfeldlab.n5.N5Path.N5DirectoryPath;
 import org.junit.After;
 import org.junit.Before;
@@ -24,8 +28,8 @@ import org.junit.runners.Parameterized.Parameter;
 import org.junit.runners.Parameterized.Parameters;
 
 /**
- * Tests the {@link ContainerDialect#getAttributes} contract for {@link
- * N5Dialect} on the file system, with and without metadata caching.
+ * Tests the {@link ContainerDialect} contract for {@link N5Dialect} on the
+ * file system, with and without metadata caching.
  * <p>
  * Every read is done twice, so that with caching the second read checks
  * what (if anything) the first read cached.
@@ -85,13 +89,28 @@ public class N5DialectTest {
 				assertNull(path, dialect.getAttributes(N5DirectoryPath.of(path)));
 	}
 
+	/**
+	 * In N5, every directory is a group. A group without attributes file has
+	 * empty attributes.
+	 */
+	@Test
+	public void testGetAttributesWithoutAttributesFile() throws IOException {
+
+		Files.createDirectories(root.resolve("noattrs"));
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			assertEquals(new JsonObject(), dialect.getAttributes(N5DirectoryPath.of("noattrs")));
+	}
+
 	@Test
 	public void testGetAttributes() throws IOException {
 
-		writeAttributesFile("object", "{\"a\":1}");
+		final String group = "object";
+		final String content = "{\"a\":1}";
+		writeAttributesFile(group, content);
 		// NB: run twice: second iteration may use what the first iteration cached
 		for (int i = 0; i < 2; i++)
-			assertEquals(JsonParser.parseString("{\"a\":1}"), dialect.getAttributes(N5DirectoryPath.of("object")));
+			assertEquals(JsonParser.parseString(content), dialect.getAttributes(N5DirectoryPath.of(group)));
 	}
 
 	/**
@@ -104,5 +123,26 @@ public class N5DialectTest {
 		// NB: run twice: second iteration may use what the first iteration cached
 		for (int i = 0; i < 2; i++)
 			assertIOError(() -> dialect.getAttributes(N5DirectoryPath.of("attrsIsDir")));
+	}
+
+	/**
+	 * Attributes that cannot be parsed as json (including an empty attributes
+	 * file), or are json but not an object, are a parse error.
+	 */
+	@Test
+	public void testGetAttributesMalformed() throws IOException {
+
+		final String[][] malformed = {
+				{"malformed", "{ not json"},
+				{"empty", ""},
+				{"array", "[1,2]"},
+				{"primitive", "42"},
+				{"jsonnull", "null"}};
+		for (final String[] c : malformed)
+			writeAttributesFile(c[0], c[1]);
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			for (final String[] c : malformed)
+				assertThrows(c[0], N5JsonParseException.class, () -> dialect.getAttributes(N5DirectoryPath.of(c[0])));
 	}
 }

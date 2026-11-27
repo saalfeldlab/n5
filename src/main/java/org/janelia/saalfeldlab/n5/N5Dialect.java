@@ -100,10 +100,15 @@ public final class N5Dialect implements ContainerDialect {
 	}
 
 	@Override
-	public JsonElement getAttributes(
-			final N5DirectoryPath path) throws N5IOException {
+	public JsonObject getAttributes(
+			final N5DirectoryPath path) throws N5IOException, N5JsonParseException {
 
-		return store.readAttributesJson(path, ATTRIBUTES_JSON, gson);
+		final JsonObject json = GsonUtils.asJsonObject(
+				store.readAttributesJson(path, ATTRIBUTES_JSON, gson),
+				() -> path.resolve(ATTRIBUTES_JSON).normalPath());
+		if (json == null)
+			return store.isDirectory(path) ? new JsonObject() : null;
+		return json;
 	}
 
 	@Override

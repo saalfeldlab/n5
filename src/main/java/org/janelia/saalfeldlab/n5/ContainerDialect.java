@@ -1,7 +1,7 @@
 package org.janelia.saalfeldlab.n5;
 
 import com.google.gson.Gson;
-import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import java.lang.reflect.Type;
 import java.util.Map;
 import org.janelia.saalfeldlab.n5.N5Exception.N5ClassCastException;
@@ -194,14 +194,36 @@ public interface ContainerDialect {
 	}
 
 	/**
-	 * Reads the attributes of a group or dataset.
+	 * Reads all attributes of the group or dataset at {@code path}, as one
+	 * {@code JsonObject} that maps attribute names to their values.
+	 * <p>
+	 * Which attributes are included, and where they are stored, is defined by
+	 * the dialect. (For example, N5 stores them in <em>attributes.json</em>,
+	 * Zarr v3 in the {@code "attributes"} member of <em>zarr.json</em>, and a
+	 * Zarr v2 dialect may merge <em>.zattrs</em> with <em>.zarray</em> or
+	 * <em>.zgroup</em>.)
+	 * <p>
+	 * Returns {@code null} if {@code path} is not a group or dataset of this
+	 * dialect (e.g., it does not exist, or is a regular file), that is, if
+	 * neither {@link #groupExists} nor {@link #datasetExists}. A group or
+	 * dataset without attributes returns an empty {@code JsonObject}.
+	 * <p>
+	 * The returned {@code JsonObject} is not shared with any cache, and is
+	 * safe to modify.
 	 *
 	 * @param path
 	 * 		dataset or group path
-	 * @return the attributes
-	 * @throws N5IOException if the attributes could not be read
+	 *
+	 * @return the attributes, or {@code null} if {@code path} is not a group
+	 * 		or dataset
+	 *
+	 * @throws N5IOException
+	 * 		if the attributes cannot be read
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object (an array, a primitive, or {@code null}).
 	 */
-	JsonElement getAttributes(N5DirectoryPath path) throws N5IOException;
+	JsonObject getAttributes(N5DirectoryPath path) throws N5IOException, N5JsonParseException;
 
 	// ┌───────────────────────────────────────────────────────────────────────┐
 	// │ WRITE:                                                                │
