@@ -215,13 +215,13 @@ public interface ContainerDialect {
 	 * List all groups and datasets in a group.
 	 * <p>
 	 * Implementations are typically not strict on correctness: They may not
-	 * check whether the requested {@code group} is actually a group. They may
-	 * list all "directory-like" children of {@code group}, and not verify that
+	 * check whether the requested {@code path} is actually a group. They may
+	 * list all "directory-like" children of {@code path}, and not verify that
 	 * they are groups.
 	 * <p>
-	 * The returned child paths are normal paths relative to the given {@code
-	 * group} (no leading or trailing slashes). To obtain the path of a child
-	 * relative to the container root {@link N5DirectoryPath#resolve group.resolve}
+	 * The returned child paths are normal paths (no leading or trailing slashes)
+	 * relative to the given {@code path}. To obtain the path of a child
+	 * relative to the container root, {@link N5DirectoryPath#resolve path.resolve}
 	 * the child path.
 	 *
 	 * @param path
@@ -230,11 +230,11 @@ public interface ContainerDialect {
 	 * @return list of children
 	 *
 	 * @throws N5NoSuchKeyException
-	 * 		if the given group does not exist (or is not a group)
+	 * 		if {@code path} does not exist or is not directory-like (e.g., a regular file)
 	 * @throws N5IOException
 	 * 		if an error occurs during listing
 	 */
-	String[] list(N5DirectoryPath path) throws N5IOException;
+	String[] list(N5DirectoryPath path) throws N5IOException, N5NoSuchKeyException;
 
 	/**
 	 * List all attributes and their class of the group or dataset at the given {@code path}.
