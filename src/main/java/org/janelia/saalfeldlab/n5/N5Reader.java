@@ -829,12 +829,17 @@ public interface N5Reader extends AutoCloseable {
 	}
 
 	/**
-	 * List all attributes and their class of a group.
+	 * List all top-level attributes of a group or dataset, and the class
+	 * inferred from each attribute's value.
+	 * <p>
+	 * A path that is not a group or dataset returns an empty map, the same as
+	 * a group or dataset without attributes.
 	 *
 	 * @param pathName
-	 *            group path
-	 * @return a map of attribute keys to their inferred class
-	 * @throws N5Exception if an error occurred during listing
+	 *            group or dataset path
+	 * @return a map of attribute names to their inferred class
+	 * @throws N5Exception
+	 *             if the attributes cannot be read or parsed
 	 */
 	Map<String, Class<?>> listAttributes(String pathName) throws N5Exception;
 
