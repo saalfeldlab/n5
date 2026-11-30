@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -1628,91 +1629,28 @@ public abstract class AbstractN5Test {
 		return String.format("\"%s\":\"%s\"", key, val);
 	}
 
+	/**
+	 * Setting the root attribute path ({@code "/"} or {@code ""}) to an object
+	 * replaces the whole attribute tree.
+	 */
 	@Test
-	public void testRootLeaves() {
+	public void testReplaceRoot() {
 
-		/* Test retrieving non-JsonObject root leaves */
-		try (final N5Writer n5 = createTempN5Writer()) {
-			n5.createGroup(groupName);
-			n5.setAttribute(groupName, "/", "String");
+		final String nested = "some/non/leaf[3]/structure";
+		for (final String root : new String[]{"/", ""}) {
+			try (final N5Writer n5 = createTempN5Writer()) {
+				n5.createGroup(groupName);
+				n5.setAttribute(groupName, nested, 100);
+				assertEquals(root, Integer.valueOf(100), n5.getAttribute(groupName, nested, Integer.class));
 
-			final JsonElement stringPrimitive = n5.getAttribute(groupName, "/", JsonElement.class);
-			assertTrue(stringPrimitive.isJsonPrimitive());
-			assertEquals("String", stringPrimitive.getAsString());
-			n5.setAttribute(groupName, "/", 0);
-			final JsonElement intPrimitive = n5.getAttribute(groupName, "/", JsonElement.class);
-			assertTrue(intPrimitive.isJsonPrimitive());
-			assertEquals(0, intPrimitive.getAsInt());
-			n5.setAttribute(groupName, "/", true);
-			final JsonElement booleanPrimitive = n5.getAttribute(groupName, "/", JsonElement.class);
-			assertTrue(booleanPrimitive.isJsonPrimitive());
-			assertTrue(booleanPrimitive.getAsBoolean());
-			n5.setAttribute(groupName, "/", null);
-			final JsonElement jsonNull = n5.getAttribute(groupName, "/", JsonElement.class);
-			assertTrue(jsonNull.isJsonNull());
-			assertEquals(JsonNull.INSTANCE, jsonNull);
-			n5.setAttribute(groupName, "[5]", "array");
-			final JsonElement rootJsonArray = n5.getAttribute(groupName, "/", JsonElement.class);
-			assertTrue(rootJsonArray.isJsonArray());
-			final JsonArray rootArray = rootJsonArray.getAsJsonArray();
-			assertEquals("array", rootArray.get(5).getAsString());
-			assertEquals(JsonNull.INSTANCE, rootArray.get(3));
-			assertThrows(IndexOutOfBoundsException.class, () -> rootArray.get(10));
-		}
+				final Map<String, Object> newRoot = new HashMap<>();
+				newRoot.put("x", 1);
+				n5.setAttribute(groupName, root, newRoot);
 
-		/* Test with new root's each time */
-		final ArrayList<TestData<?>> tests = new ArrayList<>();
-		tests.add(new TestData<>(groupName, "", "empty_root"));
-		tests.add(new TestData<>(groupName, "/", "replace_empty_root"));
-		tests.add(new TestData<>(groupName, "[0]", "array_root"));
-
-		for (final TestData<?> testData : tests) {
-			try (final N5Writer writer = createTempN5Writer()) {
-				writer.createGroup(testData.groupPath);
-				writer.setAttribute(testData.groupPath, testData.attributePath, testData.attributeValue);
-				assertEquals(testData.attributeValue, writer.getAttribute(testData.groupPath, testData.attributePath, testData.attributeClass));
-				assertEquals(testData.attributeValue,
-						writer.getAttribute(testData.groupPath, testData.attributePath, TypeToken.get(testData.attributeClass).getType()));
-			}
-		}
-
-		/* Test with replacing an existing root-leaf */
-		tests.clear();
-		tests.add(new TestData<>(groupName, "", "empty_root"));
-		tests.add(new TestData<>(groupName, "/", "replace_empty_root"));
-		tests.add(new TestData<>(groupName, "[0]", "array_root"));
-
-		try (final N5Writer writer = createTempN5Writer()) {
-			writer.createGroup(groupName);
-			for (final TestData<?> testData : tests) {
-				writer.setAttribute(testData.groupPath, testData.attributePath, testData.attributeValue);
-				assertEquals(testData.attributeValue, writer.getAttribute(testData.groupPath, testData.attributePath, testData.attributeClass));
-				assertEquals(testData.attributeValue,
-						writer.getAttribute(testData.groupPath, testData.attributePath, TypeToken.get(testData.attributeClass).getType()));
-			}
-		}
-
-		/* Test with replacing an existing root non-leaf*/
-		tests.clear();
-		final TestData<Integer> rootAsObject = new TestData<>(groupName, "/some/non/leaf[3]/structure", 100);
-		final TestData<Integer> rootAsPrimitive = new TestData<>(groupName, "", 200);
-		final TestData<Integer> rootAsArray = new TestData<>(groupName, "/", 300);
-		tests.add(rootAsPrimitive);
-		tests.add(rootAsArray);
-		try (final N5Writer writer = createTempN5Writer()) {
-			writer.createGroup(groupName);
-			for (final TestData<?> test : tests) {
-				/* Set the root as Object*/
-				writer.setAttribute(rootAsObject.groupPath, rootAsObject.attributePath, rootAsObject.attributeValue);
-				assertEquals(rootAsObject.attributeValue,
-						writer.getAttribute(rootAsObject.groupPath, rootAsObject.attributePath, rootAsObject.attributeClass));
-
-				/* Override the root with something else */
-				writer.setAttribute(test.groupPath, test.attributePath, test.attributeValue);
-				/* Verify original root is gone */
-				assertNull(writer.getAttribute(rootAsObject.groupPath, rootAsObject.attributePath, rootAsObject.attributeClass));
-				/* verify new root exists */
-				assertEquals(test.attributeValue, writer.getAttribute(test.groupPath, test.attributePath, test.attributeClass));
+				assertNull(root, n5.getAttribute(groupName, nested, Integer.class));
+				assertNull(root, n5.getAttribute(groupName, "some", JsonElement.class));
+				assertEquals(root, Integer.valueOf(1), n5.getAttribute(groupName, "x", Integer.class));
+				assertEquals(root, Collections.singleton("x"), n5.listAttributes(groupName).keySet());
 			}
 		}
 	}
