@@ -181,16 +181,35 @@ public interface ContainerDialect {
 
 	/**
 	 * Test whether a group exists at a given path.
+	 * <p>
+	 * This tests whether the dialect's group marker is present. What the
+	 * group marker is, is defined by the dialect. (For example, in N5
+	 * every directory is a group, while Zarr requires a group metadata
+	 * file, <em>.zgroup</em> or <em>zarr.json</em>.)
+	 * <p>
+	 * Returns {@code false} if {@code path} does not exist, is a regular file,
+	 * or has no group marker.
+	 * <p>
+	 * A corrupt group is not reported as a missing one: if the group marker is
+	 * present but cannot be parsed, or is not a valid group marker, this
+	 * throws {@code N5JsonParseException} rather than returning {@code false}.
+	 * This only concerns the group marker. Attributes that are stored
+	 * separately from it (for example, N5's <em>attributes.json</em>) are not
+	 * validated here.
 	 *
 	 * @param path
 	 * 		path to check
 	 *
-	 * @return {@code true} if path is a group
+	 * @return {@code true} if {@code path} is a group
 	 *
 	 * @throws N5IOException
-	 * 		if an error occurs (other than the path not existing)
+	 * 		if the existence of the group marker cannot be determined, or the
+	 * 		group marker cannot be read
+	 * @throws N5JsonParseException
+	 * 		if the group marker is present but cannot be parsed, or is not a
+	 * 		valid group marker
 	 */
-	boolean groupExists(N5DirectoryPath path) throws N5IOException;
+	boolean groupExists(N5DirectoryPath path) throws N5IOException, N5JsonParseException;
 
 	/**
 	 * List all groups and datasets in a group.
