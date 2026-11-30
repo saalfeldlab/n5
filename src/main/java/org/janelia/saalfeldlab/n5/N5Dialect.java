@@ -74,10 +74,24 @@ public final class N5Dialect implements ContainerDialect {
 
 	@Override
 	public DatasetAttributes getDatasetAttributes(
-			final N5DirectoryPath path) throws N5IOException {
+			final N5DirectoryPath path) throws N5IOException, N5JsonParseException {
 
-		final JsonElement attributes = store.readAttributesJson(path, ATTRIBUTES_JSON, gson);
-		return gson.fromJson(attributes, DatasetAttributes.class);
+		final JsonObject attributes = GsonUtils.asJsonObject(
+				store.readAttributesJson(path, ATTRIBUTES_JSON, gson),
+				() -> path.resolve(ATTRIBUTES_JSON).normalPath());
+		try {
+			// NB: Returns null if the mandatory dataset attributes are not
+			// present (not a dataset), and throws if they are present but
+			// invalid.
+			return gson.fromJson(attributes, DatasetAttributes.class);
+		} catch (final N5Exception e) {
+			throw e;
+		} catch (final RuntimeException e) {
+			// NB: Invalid values surface as JsonParseException from Gson and
+			// the adapters, but also as arbitrary RuntimeExceptions from
+			// deserializers and the DatasetAttributes constructor.
+			throw new N5JsonParseException("Invalid dataset attributes in " + path.resolve(ATTRIBUTES_JSON).normalPath(), e);
+		}
 	}
 
 	@Override
