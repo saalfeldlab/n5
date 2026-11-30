@@ -153,17 +153,31 @@ public interface ContainerDialect {
 	DatasetAttributes getDatasetAttributes(N5DirectoryPath path) throws N5IOException, N5JsonParseException;
 
 	/**
-	 * Test whether a dataset exists at a given path.
+	 * Test whether a dataset exists at a given {@code path}.
+	 * <p>
+	 * Returns {@code false} if {@code path} does not exist, is a regular file
+	 * (or underneath one), or doesn't have the mandatory dataset attributes.
+	 * Whether a dataset is also a group (see {@link #groupExists}) is defined
+	 * by the dialect.
+	 * <p>
+	 * A corrupt dataset is not reported as a missing one: if the mandatory
+	 * dataset attributes are present but invalid, this throws
+	 * {@code N5JsonParseException} rather than returning {@code false}.
 	 *
 	 * @param path
 	 * 		path to check
 	 *
-	 * @return {@code true} if path is a dataset
+	 * @return {@code true} if {@code path} is a dataset
 	 *
 	 * @throws N5IOException
-	 * 		if an error occurs (other than the path not existing)
+	 * 		if the attributes cannot be read
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object (an array, a primitive, or
+	 * 		{@code null}), or if the mandatory dataset attributes are present
+	 * 		but invalid.
 	 */
-	boolean datasetExists(N5DirectoryPath path) throws N5IOException;
+	boolean datasetExists(N5DirectoryPath path) throws N5IOException, N5JsonParseException;
 
 	/**
 	 * Test whether a group exists at a given path.
