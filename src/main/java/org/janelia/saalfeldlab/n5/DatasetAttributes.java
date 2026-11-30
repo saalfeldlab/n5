@@ -450,6 +450,8 @@ public class DatasetAttributes implements Serializable {
 				return null;
 
 			final long[] dimensions = context.deserialize(obj.get(DIMENSIONS_KEY), long[].class);
+			if (dimensions == null)
+				throw new JsonParseException("Invalid " + DIMENSIONS_KEY + ": " + obj.get(DIMENSIONS_KEY));
 			final int[] blockSize = context.deserialize(obj.get(BLOCK_SIZE_KEY), int[].class);
 
 			final DataType dataType = context.deserialize(obj.get(DATA_TYPE_KEY), DataType.class);
@@ -465,10 +467,14 @@ public class DatasetAttributes implements Serializable {
 				}
 			} else if (obj.has(COMPRESSION_KEY)) {
 				final Compression compression = CompressionAdapter.getJsonAdapter().deserialize(obj.get(COMPRESSION_KEY), Compression.class, context);
+				if (compression == null)
+					throw new JsonParseException("Invalid " + COMPRESSION_KEY + ": " + obj.get(COMPRESSION_KEY));
 				dataCodecs = new DataCodecInfo[]{compression};
 				blockCodecInfo = new N5BlockCodecInfo();
 			} else if (obj.has(compressionTypeKey)) {
 				final Compression compression = getCompressionVersion0(obj.get(compressionTypeKey).getAsString());
+				if (compression == null)
+					throw new JsonParseException("Unknown " + compressionTypeKey + ": " + obj.get(compressionTypeKey));
 				dataCodecs = new DataCodecInfo[]{compression};
 				blockCodecInfo = new N5BlockCodecInfo();
 			} else {

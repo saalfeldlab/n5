@@ -119,17 +119,38 @@ public interface ContainerDialect {
 			Type type) throws N5IOException, N5JsonParseException, N5ClassCastException;
 
 	/**
-	 * Get mandatory attributes (for this dialect) of a dataset.
+	 * Reads the dataset attributes (dimensions, block size, data type, etc.)
+	 * of the dataset at {@code path}, and returns them as {@code DatasetAttributes}.
+	 * <p>
+	 * Which attributes are mandatory, and where they are stored, is defined by
+	 * the dialect. (For example, N5 stores them in <em>attributes.json</em>,
+	 * next to other attributes, and Zarr v2 in <em>.zarray</em>.)
+	 * <p>
+	 * Returns {@code null} if {@code path} is not a dataset of this dialect,
+	 * that is, if the mandatory dataset attributes are not present (e.g., the
+	 * path does not exist, is a regular file, or is a group).
+	 * <p>
+	 * If the dataset attributes are present, but invalid (e.g., of
+	 * the wrong json type, with an unknown data type or codec, or with
+	 * inconsistent dimensions and block size), throws {@code N5JsonParseException}
+	 * instead of returning {@code null}: A corrupt dataset is not reported as a
+	 * missing one.
 	 *
 	 * @param path
 	 * 		dataset path
 	 *
-	 * @return dataset attributes or {@code null} if the given path is not a dataset
+	 * @return the dataset attributes, or {@code null} if {@code path} is not a
+	 * 		dataset
 	 *
 	 * @throws N5IOException
-	 * 		if an IO error occurs while reading the attributes file
+	 * 		if the attributes cannot be read
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object (an array, a primitive, or
+	 * 		{@code null}), or if the mandatory dataset attributes are present
+	 * 		but invalid.
 	 */
-	DatasetAttributes getDatasetAttributes(N5DirectoryPath path) throws N5IOException;
+	DatasetAttributes getDatasetAttributes(N5DirectoryPath path) throws N5IOException, N5JsonParseException;
 
 	/**
 	 * Test whether a dataset exists at a given path.
