@@ -237,17 +237,28 @@ public interface ContainerDialect {
 	String[] list(N5DirectoryPath path) throws N5IOException, N5NoSuchKeyException;
 
 	/**
-	 * List all attributes and their class of the group or dataset at the given {@code path}.
+	 * List all (top-level) attributes and their inferred class of the group or
+	 * dataset at the given {@code path}.
+	 * <p>
+	 * Attribute class is inferred from each attribute's json value (see
+	 * {@link GsonUtils#listAttributes(com.google.gson.JsonElement)}).
+	 * <p>
+	 * Unlike {@code getAttributes}, this does not distinguish a path that is
+	 * not a group or dataset from a group or dataset without attributes: both
+	 * return an empty map. Use {@link #groupExists} or {@link #datasetExists}
+	 * to tell them apart.
 	 *
 	 * @param path
 	 * 		dataset or group path
 	 *
-	 * @return a map of attribute keys to their inferred class
+	 * @return a map of attribute names to their inferred class
 	 *
 	 * @throws N5IOException
-	 * 		if an error occurs retrieving the attributes
+	 * 		if the attributes cannot be read
 	 * @throws N5JsonParseException
-	 * 		if an error occurs parsing the attributes
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object (an array, a primitive, or
+	 * 		{@code null}).
 	 */
 	default Map<String, Class<?>> listAttributes(N5DirectoryPath path) throws N5IOException, N5JsonParseException {
 
