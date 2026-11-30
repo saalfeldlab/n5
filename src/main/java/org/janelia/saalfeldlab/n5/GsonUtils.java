@@ -200,22 +200,29 @@ public interface GsonUtils {
 
 	/**
 	 * Best effort implementation of {@link N5Reader#listAttributes(String)}
-	 * with limited type resolution. Possible return types are
+	 * with limited type resolution. Maps each top-level member of
+	 * {@code root} to a class inferred from its json value:
 	 * <ul>
-	 * <li>null</li>
-	 * <li>boolean</li>
-	 * <li>double</li>
-	 * <li>String</li>
-	 * <li>Object</li>
-	 * <li>boolean[]</li>
-	 * <li>double[]</li>
-	 * <li>String[]</li>
-	 * <li>Object[]</li>
+	 * <li>{@code null} for a json {@code null}</li>
+	 * <li>{@code boolean.class} for {@code true} or {@code false}</li>
+	 * <li>{@code long.class} for an integral number (including, e.g.,
+	 * {@code 1.0})</li>
+	 * <li>{@code double.class} for any other number</li>
+	 * <li>{@code String.class} for a string</li>
+	 * <li>{@code Object.class} for an object</li>
+	 * <li>{@code boolean[].class}, {@code long[].class},
+	 * {@code double[].class}, or {@code String[].class} for a non-empty array
+	 * whose elements are all of that kind (an array that mixes integral and
+	 * other numbers is {@code double[].class})</li>
+	 * <li>{@code Object[].class} for any other array, including an empty
+	 * one</li>
 	 * </ul>
 	 *
 	 * @param root
 	 *            the json element
-	 * @return the attribute map
+	 * @return the attribute map (empty if {@code root} is {@code null})
+	 * @throws N5JsonParseException
+	 *            if {@code root} is not {@code null} and not a json object
 	 */
 	static Map<String, Class<?>> listAttributes(final JsonElement root) throws N5JsonParseException {
 
