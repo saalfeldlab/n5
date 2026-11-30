@@ -59,9 +59,11 @@ public final class N5Dialect implements ContainerDialect {
 	public <T> T getAttribute(
 			final N5DirectoryPath path,
 			final String attributePath,
-			final Type type) throws N5IOException, N5ClassCastException {
+			final Type type) throws N5IOException, N5JsonParseException, N5ClassCastException {
 
-		final JsonElement attributes = store.readAttributesJson(path, ATTRIBUTES_JSON, gson);
+		final JsonObject attributes = GsonUtils.asJsonObject(
+				store.readAttributesJson(path, ATTRIBUTES_JSON, gson),
+				() -> path.resolve(ATTRIBUTES_JSON).normalPath());
 		final String normalizedAttributePath = N5URI.normalizeAttributePath(attributePath);
 		try {
 			return GsonUtils.readAttribute(attributes, normalizedAttributePath, type, gson);

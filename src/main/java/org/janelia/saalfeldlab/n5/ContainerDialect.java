@@ -89,6 +89,10 @@ public interface ContainerDialect {
 
 	/**
 	 * Read an attribute of a group or dataset.
+	 * <p>
+	 * Note, that whole attribute subtrees may be retrieved (as
+	 * {@code JsonObject.class}, or {@code Map.class}). For example,
+	 * {@code attributePath="/"} refers to the whole attribute tree.
 	 *
 	 * @param path
 	 * 		group or dataset path
@@ -103,13 +107,16 @@ public interface ContainerDialect {
 	 *
 	 * @throws N5IOException
 	 * 		if an IO error occurs while reading the attributes file
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object (an array, a primitive, or {@code null}).
 	 * @throws N5ClassCastException
 	 * 		if the attribute exists but is not of the specified {@code type}
 	 */
 	<T> T getAttribute(
 			N5DirectoryPath path,
 			String attributePath,
-			Type type) throws N5IOException, N5ClassCastException;
+			Type type) throws N5IOException, N5JsonParseException, N5ClassCastException;
 
 	/**
 	 * Get mandatory attributes (for this dialect) of a dataset.
