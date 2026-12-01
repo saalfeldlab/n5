@@ -56,15 +56,33 @@ public final class N5Dialect implements ContainerDialect {
 		return new N5Dialect(store, gson);
 	}
 
+	/**
+	 * Reads the attributes stored in {@code path/attributes.json}.
+	 *
+	 * @return the stored attributes, or {@code null} if there is no
+	 * 		<em>attributes.json</em> (even if {@code path} is a group)
+	 *
+	 * @throws N5IOException
+	 * 		if the attributes cannot be read
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object
+	 */
+	private JsonObject readStoredAttributes(
+			final N5DirectoryPath path) throws N5IOException, N5JsonParseException {
+
+		return GsonUtils.asJsonObject(
+				store.readAttributesJson(path, ATTRIBUTES_JSON, gson),
+				() -> path.resolve(ATTRIBUTES_JSON).normalPath());
+	}
+
 	@Override
 	public <T> T getAttribute(
 			final N5DirectoryPath path,
 			final String attributePath,
 			final Type type) throws N5IOException, N5JsonParseException, N5ClassCastException {
 
-		final JsonObject attributes = GsonUtils.asJsonObject(
-				store.readAttributesJson(path, ATTRIBUTES_JSON, gson),
-				() -> path.resolve(ATTRIBUTES_JSON).normalPath());
+		final JsonObject attributes = readStoredAttributes(path);
 		final String normalizedAttributePath = N5URI.normalizeAttributePath(attributePath);
 		try {
 			return GsonUtils.readAttribute(attributes, normalizedAttributePath, type, gson);
@@ -77,9 +95,7 @@ public final class N5Dialect implements ContainerDialect {
 	public DatasetAttributes getDatasetAttributes(
 			final N5DirectoryPath path) throws N5IOException, N5JsonParseException {
 
-		final JsonObject attributes = GsonUtils.asJsonObject(
-				store.readAttributesJson(path, ATTRIBUTES_JSON, gson),
-				() -> path.resolve(ATTRIBUTES_JSON).normalPath());
+		final JsonObject attributes = readStoredAttributes(path);
 		try {
 			// NB: Returns null if the mandatory dataset attributes are not
 			// present (not a dataset), and throws if they are present but
@@ -120,9 +136,7 @@ public final class N5Dialect implements ContainerDialect {
 	public JsonObject getAttributes(
 			final N5DirectoryPath path) throws N5IOException, N5JsonParseException {
 
-		final JsonObject json = GsonUtils.asJsonObject(
-				store.readAttributesJson(path, ATTRIBUTES_JSON, gson),
-				() -> path.resolve(ATTRIBUTES_JSON).normalPath());
+		final JsonObject json = readStoredAttributes(path);
 		if (json == null)
 			return store.isDirectory(path) ? new JsonObject() : null;
 		return json;
@@ -132,7 +146,7 @@ public final class N5Dialect implements ContainerDialect {
 	public <T> void setAttribute(
 			final N5DirectoryPath path,
 			final String attributePath,
-			final T attribute) throws N5IOException {
+			final T attribute) throws N5IOException, N5JsonParseException {
 
 		setAttributes(path, Collections.singletonMap(attributePath, attribute));
 	}
@@ -140,7 +154,7 @@ public final class N5Dialect implements ContainerDialect {
 	@Override
 	public void setAttributes(
 			final N5DirectoryPath path,
-			final Map<String, ?> attributes) throws N5IOException {
+			final Map<String, ?> attributes) throws N5IOException, N5JsonParseException {
 
 		if (!store.isDirectory(path))
 			throw new N5IOException(String.format("Directory does not exist: %s", path));
@@ -148,11 +162,10 @@ public final class N5Dialect implements ContainerDialect {
 		if (attributes == null || attributes.isEmpty())
 			return;
 
-		JsonElement root = store.readAttributesJson(path, ATTRIBUTES_JSON, gson);
-		root = root != null && root.isJsonObject()
-				? root.getAsJsonObject()
-				: new JsonObject();
-		root = GsonUtils.insertAttributes(root, attributes, gson);
+		final JsonElement root = GsonUtils.insertAttributes(getAttributes(path), attributes, gson);
+		if (!root.isJsonObject())
+			throw new IllegalArgumentException(
+					"Attributes must be a JSON object, but setting " + attributes.keySet() + " would replace them with a non-object");
 		store.writeAttributesJson(path, ATTRIBUTES_JSON, root, gson);
 	}
 
