@@ -34,6 +34,9 @@ import com.google.gson.annotations.JsonAdapter;
  * an integer, input dimensions as an array of integers, and an inferred size as
  * {@code -1}.
  * <p>
+ * {@link #toString()} gives the same notation, e.g. {@code Arrays.toString(shape)}
+ * prints {@code [3, [1], [2, 3]]}.
+ * <p>
  * Entries are immutable. Whether input dimension indices refer to N5 (F-order)
  * or Zarr (C-order) dimensions depends on the codec they are used with.
  */
@@ -262,6 +265,12 @@ public abstract class ReshapeEntry {
 
 			return size;
 		}
+
+		@Override
+		public String toString() {
+
+			return Integer.toString(size);
+		}
 	}
 
 	private static final class Dims extends ReshapeEntry {
@@ -311,6 +320,12 @@ public abstract class ReshapeEntry {
 
 			return 31 * Arrays.hashCode(dims) + 1;
 		}
+
+		@Override
+		public String toString() {
+
+			return Arrays.toString(dims);
+		}
 	}
 
 	private static final class Infer extends ReshapeEntry {
@@ -339,6 +354,12 @@ public abstract class ReshapeEntry {
 		JsonElement toJson() {
 
 			return new JsonPrimitive(INFER);
+		}
+
+		@Override
+		public String toString() {
+
+			return Integer.toString(INFER);
 		}
 	}
 }
