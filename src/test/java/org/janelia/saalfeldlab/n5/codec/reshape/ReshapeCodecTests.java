@@ -23,6 +23,7 @@ import org.janelia.saalfeldlab.n5.codec.CodecInfo;
 import org.janelia.saalfeldlab.n5.codec.DataCodecInfo;
 import org.janelia.saalfeldlab.n5.codec.DatasetCodecInfo;
 import org.janelia.saalfeldlab.n5.codec.N5BlockCodecInfo;
+import org.janelia.saalfeldlab.n5.codec.PadCodecInfo;
 import org.janelia.saalfeldlab.n5.codec.RawBlockCodecInfo;
 import org.janelia.saalfeldlab.n5.codec.SourceBlockSize;
 import org.janelia.saalfeldlab.n5.codec.dataset.ScaleOffsetCodecInfo;
@@ -30,6 +31,7 @@ import org.janelia.saalfeldlab.n5.codec.transpose.TransposeCodecInfo;
 import org.janelia.saalfeldlab.n5.shard.DatasetAccess;
 import org.janelia.saalfeldlab.n5.shard.PositionValueAccess;
 import org.janelia.saalfeldlab.n5.shard.TestPositionValueAccess;
+import org.janelia.saalfeldlab.n5.util.SubArrayCopy;
 import org.junit.Ignore;
 import org.junit.Test;
 
@@ -45,7 +47,6 @@ public class ReshapeCodecTests {
 	/*
 	 * shape logic
 	 */
-
 	@Test
 	public void specExampleInN5Order() {
 
@@ -73,19 +74,23 @@ public class ReshapeCodecTests {
 	@Test
 	public void invalidConfigurationsAreRejected() {
 
-		// not strictly increasing
+		// dims not strictly increasing
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(dims(1), dims(0)));
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(dims(1, 0), size(10), dims(3, 4)));
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(dims(3, 4), size(10), dims(0, 1)));
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(dims(0, 0)));
+
 		// -1 at most once
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(infer(), infer()));
+
 		// sizes must be positive, input dimensions non-negative
 		assertThrows(N5Exception.class, () -> size(0));
 		assertThrows(N5Exception.class, () -> size(-2));
 		assertThrows(N5Exception.class, () -> dims(-1));
+
 		// no null entries
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(size(2), null));
+
 		// empty shape
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of());
 	}
@@ -97,10 +102,13 @@ public class ReshapeCodecTests {
 		// product mismatch
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(size(10), size(10)).encodedBlockSize(a));
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(size(5), infer()).encodedBlockSize(a));
+
 		// input dimension out of range
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(dims(0, 5)).encodedBlockSize(a));
+
 		// group does not correspond to the raveled index: prod(B[:1]) = 8 != prod(A[:1]) = 2
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(infer(), dims(1)).encodedBlockSize(a));
+
 		// prod(B[2:]) = 1 != prod(A[2:]) = 4
 		assertThrows(N5Exception.class, () -> ReshapeCodecInfo.of(size(4), dims(1), size(2)).encodedBlockSize(a));
 	}
@@ -262,6 +270,41 @@ public class ReshapeCodecTests {
 
 		// the raw block codec stores full chunks only
 		roundTripAllChunks(attributes, dimensions, chunkSize, false);
+	}
+
+	@Test
+	public void padBeforeReshapeHandlesCroppedEdgeChunks() {
+
+		// dimensions are not multiples of the chunk size; the pad codec fills
+		// edge chunks to the chunk size (with 0, the default fill value) before
+		// the reshape sees them
+		final long[] dimensions = {10, 7, 5};
+		final int[] chunkSize = {4, 4, 5};
+		final ReshapeAttributes attributes = new ReshapeAttributes(dimensions, chunkSize, DataType.INT32,
+				new RawBlockCodecInfo(), new PadCodecInfo(), ReshapeCodecInfo.of(dims(0, 1), dims(2)));
+
+		final PositionValueAccess store = new TestPositionValueAccess();
+		final DatasetAccess<int[]> access = attributes.getDatasetAccess();
+		final long[] gridSize = {3, 2, 1};
+		final SourceBlockSize cropped = SourceBlockSize.of(dimensions, chunkSize, UnaryOperator.identity());
+		final DataBlock<?>[] written = new DataBlock[6];
+		for (int i = 0; i < written.length; ++i) {
+			final long[] gridPosition = gridPosition(i, gridSize);
+			final DataBlock<int[]> block = randomIntBlock(cropped.at(gridPosition), gridPosition);
+			written[i] = new IntArrayDataBlock(block.getSize().clone(), gridPosition.clone(), block.getData().clone());
+			access.writeChunk(store, block);
+		}
+
+		for (int i = 0; i < written.length; ++i) {
+			final long[] gridPosition = gridPosition(i, gridSize);
+			final DataBlock<int[]> read = access.readChunk(store, gridPosition);
+			assertArrayEquals("full chunk at " + i, chunkSize, read.getSize());
+
+			final int[] size = written[i].getSize();
+			final int[] expected = new int[DataBlock.getNumElements(chunkSize)];
+			SubArrayCopy.copy(written[i].getData(), size, new int[3], expected, chunkSize, new int[3], size);
+			assertArrayEquals("data and padding at " + i, expected, read.getData());
+		}
 	}
 
 	@Test
