@@ -302,34 +302,77 @@ public interface ContainerDialect {
 	// └───────────────────────────────────────────────────────────────────────┘
 
 	/**
-	 * Sets an attribute.
+	 * Sets the attribute at {@code attributePath} of the group or dataset at
+	 * {@code path}. Equivalent to {@link #setAttributes} with a single-entry
+	 * map. (See there for which attributes an attribute path addresses.)
 	 *
-	 * @param path group or dataset path
-	 * @param attributePath the key
-	 * @param attribute the attribute
-	 * @param <T> the attribute type
+	 * @param path
+	 * 		group or dataset path
+	 * @param attributePath
+	 * 		the attribute path
+	 * @param attribute
+	 * 		the attribute value
+	 * @param <T>
+	 * 		the attribute type
 	 *
-	 * TODO: exceptions...
+	 * @throws N5IOException
+	 * 		if {@code path} is not a group or dataset, or the attributes cannot
+	 * 		be read or written
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object
+	 * @throws IllegalArgumentException
+	 * 		if this would make the attributes something other than a json
+	 * 		object (e.g., {@code attributePath} "/" with a value that does not
+	 * 		serialize to a json object, or "[0]")
 	 */
 	<T> void setAttribute(
 			N5DirectoryPath path,
 			String attributePath,
-			T attribute) throws N5IOException;
+			T attribute) throws N5IOException, N5JsonParseException;
 
 	/**
 	 * Sets a map of attributes. The passed attributes are inserted into the
 	 * existing attribute tree. New attributes, including their parent objects
 	 * will be added, existing attributes whose paths are not included will
 	 * remain unchanged, those whose paths are included will be overridden.
+	 * <p>
+	 * Attribute paths address the attributes as returned by
+	 * {@link #getAttributes}, and "/" addresses all of them. Which attributes
+	 * these are is defined by the dialect. They may include attributes that
+	 * make {@code path} a group or dataset (e.g., in N5 the mandatory dataset
+	 * attributes), so changing them may change what {@code path} is or make it
+	 * unreadable!
+	 * <p>
+	 * Attribute path "/" replaces all attributes. Its value must serialize
+	 * to a json object, e.g., a {@code JsonObject}, a {@code Map}, or a
+	 * plain Java object with fields.
+	 * <p>
+	 * Entries are applied in the map's iteration order, so for overlapping
+	 * paths (e.g., "a" and "a/b") the result depends on that order.
+	 * <p>
+	 * A {@code null} or empty map changes nothing (but {@code path} must
+	 * still be a group or dataset).
 	 *
-	 * @param path group or dataset path
-	 * @param attributes the attribute map of attribute paths and values
+	 * @param path
+	 * 		group or dataset path
+	 * @param attributes
+	 * 		the attribute map of attribute paths and values
 	 *
-	 * TODO: exceptions...
+	 * @throws N5IOException
+	 * 		if {@code path} is not a group or dataset, or the attributes cannot
+	 * 		be read or written
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object (they are not overwritten)
+	 * @throws IllegalArgumentException
+	 * 		if this would make the attributes something other than a json
+	 * 		object (e.g., attribute path "/" with a value that does not
+	 * 		serialize to a json object, or "[0]"). Nothing is written.
 	 */
 	void setAttributes(
 			N5DirectoryPath path,
-			Map<String, ?> attributes) throws N5IOException;
+			Map<String, ?> attributes) throws N5IOException, N5JsonParseException;
 
 	/**
 	 * Remove the attribute with the given {@code attributePath} from the

@@ -4,6 +4,7 @@ import static org.janelia.saalfeldlab.n5.N5Asserts.assertIOError;
 import static org.janelia.saalfeldlab.n5.N5KeyValueReader.ATTRIBUTES_JSON;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -16,6 +17,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.janelia.saalfeldlab.n5.N5Exception.N5JsonParseException;
 import org.janelia.saalfeldlab.n5.N5Path.N5DirectoryPath;
 import org.junit.After;
@@ -236,5 +241,157 @@ public class N5DialectTest {
 		for (int i = 0; i < 2; i++)
 			for (final String[] c : malformed)
 				assertThrows(c[0], N5JsonParseException.class, () -> dialect.getDatasetAttributes(N5DirectoryPath.of(c[0])));
+	}
+
+	private String readAttributesFile(final String group) throws IOException {
+
+		return new String(Files.readAllBytes(root.resolve(group).resolve(ATTRIBUTES_JSON)), StandardCharsets.UTF_8);
+	}
+
+	/**
+	 * New attributes (and their parent objects) are added, attributes whose
+	 * paths are included are overridden, and all others remain unchanged.
+	 */
+	@Test
+	public void testSetAttributes() throws IOException {
+
+		writeAttributesFile("group", "{\"a\":1,\"b\":{\"c\":2},\"d\":3}");
+		Files.createDirectories(root.resolve("noattrs"));
+		final Map<String, Object> attributes = new HashMap<>();
+		attributes.put("b/e", 4);
+		attributes.put("d", "x");
+		attributes.put("f/g", true);
+		dialect.setAttributes(N5DirectoryPath.of("group"), attributes);
+		dialect.setAttributes(N5DirectoryPath.of("noattrs"), Collections.singletonMap("a", 1));
+		final JsonObject expectedGroup = JsonParser.parseString("{\"a\":1,\"b\":{\"c\":2,\"e\":4},\"d\":\"x\",\"f\":{\"g\":true}}").getAsJsonObject();
+		final JsonObject expectedNoAttrs = JsonParser.parseString("{\"a\":1}").getAsJsonObject();
+		assertEquals(expectedGroup, JsonParser.parseString(readAttributesFile("group")));
+		assertEquals(expectedNoAttrs, JsonParser.parseString(readAttributesFile("noattrs")));
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++) {
+			assertEquals(expectedGroup, dialect.getAttributes(N5DirectoryPath.of("group")));
+			assertEquals(expectedNoAttrs, dialect.getAttributes(N5DirectoryPath.of("noattrs")));
+		}
+	}
+
+	/**
+	 * Attribute path "/" with a value that serializes to a json object
+	 * (a JsonObject, a Map, or a plain Java object) replaces all attributes.
+	 */
+	@Test
+	public void testSetAttributesReplaceAll() throws IOException {
+
+		final JsonObject replacement = JsonParser.parseString("{\"b\":2}").getAsJsonObject();
+		final Object[] values = {replacement, Collections.singletonMap("b", 2), new B()};
+		for (final Object value : values) {
+			final String group = value.getClass().getSimpleName();
+			writeAttributesFile(group, "{\"a\":1}");
+			// NB: read first, so that with caching the old attributes may be cached
+			dialect.getAttributes(N5DirectoryPath.of(group));
+			dialect.setAttributes(N5DirectoryPath.of(group), Collections.singletonMap("/", value));
+			assertEquals(group, replacement, JsonParser.parseString(readAttributesFile(group)));
+			// NB: run twice: second iteration may use what the first iteration cached
+			for (int i = 0; i < 2; i++)
+				assertEquals(group, replacement, dialect.getAttributes(N5DirectoryPath.of(group)));
+		}
+	}
+
+	private static class B {
+
+		final int b = 2;
+	}
+
+	/**
+	 * A {@code null} or empty map changes nothing, and does not create an
+	 * attributes file.
+	 */
+	@Test
+	public void testSetAttributesEmpty() throws IOException {
+
+		final String content = "{\"a\":1}";
+		writeAttributesFile("group", content);
+		Files.createDirectories(root.resolve("noattrs"));
+		for (final String path : new String[]{"group", "noattrs"}) {
+			dialect.setAttributes(N5DirectoryPath.of(path), null);
+			dialect.setAttributes(N5DirectoryPath.of(path), Collections.emptyMap());
+		}
+		assertEquals(content, readAttributesFile("group"));
+		assertFalse(Files.exists(root.resolve("noattrs").resolve(ATTRIBUTES_JSON)));
+	}
+
+	/**
+	 * Setting attributes of a path that is not a group or dataset is an IO
+	 * error (also for a {@code null} or empty map), and creates nothing.
+	 */
+	@Test
+	public void testSetAttributesOfNonNode() throws IOException {
+
+		Files.write(root.resolve("afile"), new byte[]{1, 2, 3});
+		final List<Map<String, ?>> maps = Arrays.asList(Collections.singletonMap("a", 1), Collections.emptyMap(), null);
+		for (final String path : new String[]{"missing", "missing/deeper", "afile", "afile/deeper"})
+			for (final Map<String, ?> map : maps)
+				assertIOError(path, () -> dialect.setAttributes(N5DirectoryPath.of(path), map));
+		assertFalse(Files.exists(root.resolve("missing")));
+		assertEquals(3, Files.size(root.resolve("afile")));
+	}
+
+	/**
+	 * Attributes that cannot be read are an IO error.
+	 */
+	@Test
+	public void testSetAttributesUnreadable() throws IOException {
+
+		Files.createDirectories(root.resolve("attrsIsDir").resolve(ATTRIBUTES_JSON));
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			assertIOError(() -> dialect.setAttributes(N5DirectoryPath.of("attrsIsDir"), Collections.singletonMap("a", 1)));
+	}
+
+	/**
+	 * Stored attributes that cannot be parsed as json (including an empty
+	 * attributes file), or are json but not an object, are a parse error, and
+	 * are not overwritten.
+	 */
+	@Test
+	public void testSetAttributesMalformed() throws IOException {
+
+		final String[][] malformed = {
+				{"malformed", "{ not json"},
+				{"empty", ""},
+				{"array", "[1,2]"},
+				{"primitive", "42"},
+				{"jsonnull", "null"}};
+		for (final String[] c : malformed)
+			writeAttributesFile(c[0], c[1]);
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			for (final String[] c : malformed)
+				assertThrows(c[0], N5JsonParseException.class, () -> dialect.setAttributes(N5DirectoryPath.of(c[0]), Collections.singletonMap("a", 1)));
+		for (final String[] c : malformed)
+			assertEquals(c[0], c[1], readAttributesFile(c[0]));
+	}
+
+	/**
+	 * Setting attributes such that they would no longer be a json object
+	 * throws {@code IllegalArgumentException}, and writes nothing.
+	 */
+	@Test
+	public void testSetAttributesNonObjectRoot() throws IOException {
+
+		final String content = "{\"a\":1}";
+		writeAttributesFile("group", content);
+		final Object[][] cases = {
+				{"/", 42},
+				{"/", null},
+				{"/", new int[]{1, 2}},
+				{"", 42},
+				{"[0]", 42}};
+		for (final Object[] c : cases) {
+			final String message = c[0] + " -> " + c[1];
+			assertThrows(message, IllegalArgumentException.class,
+					() -> dialect.setAttributes(N5DirectoryPath.of("group"), Collections.singletonMap((String)c[0], c[1])));
+			assertEquals(message, content, readAttributesFile("group"));
+			assertEquals(message, JsonParser.parseString(content), dialect.getAttributes(N5DirectoryPath.of("group")));
+		}
 	}
 }
