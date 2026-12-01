@@ -163,49 +163,38 @@ public class DatasetAttributes implements Serializable {
 		this(dimensions, blockSize, dataType, new DataCodecInfo[0]);
 	}
 
-	private DatasetAccess<?> createDatasetAccess() {
+	protected DatasetAccess<?> createDatasetAccess() {
+		final NestedGrid grid = createGrid(this);
+		return new DefaultDatasetAccess<>(grid, createBlockCodecs(this, grid));
+	}
 
-		final int m = nestingDepth(blockCodecInfo);
+	protected static BlockCodec<?>[] createBlockCodecs(DatasetAttributes attrs, NestedGrid grid) {
 
-		// There are m codecs: 1 DataBlock codecs, and m-1 shard codecs.
-		// The inner-most codec (the DataBlock codec) is at index 0.
-		final int[][] blockSizes = new int[m][];
+		final int m = nestingDepth(attrs.getBlockCodecInfo());
 
-		// NestedGrid validates block sizes, so instantiate it before creating the blockCodecs
-		// blockCodecInfo.create below could fail unexpecedly with invalid
-		// blockSizes so validate first
-		blockSizes[m - 1] = blockSize;
-		BlockCodecInfo tmpInfo = blockCodecInfo;
-		for (int l = m - 1; l > 0; --l) {
-			final ShardCodecInfo info = (ShardCodecInfo)tmpInfo;
-			blockSizes[l - 1] = info.getInnerBlockSize();
-			tmpInfo = info.getInnerBlockCodecInfo();
-		}
+		BlockCodecInfo currentBlockCodecInfo = attrs.getBlockCodecInfo();
+		DataCodecInfo[] currentDataCodecInfos = attrs.getDataCodecInfos();
+		DatasetCodecInfo[] datasetCodecInfos = attrs.getDatasetCodecInfos();
+		DataType dataType = attrs.getDataType();
 
-		BlockCodecInfo currentBlockCodecInfo = blockCodecInfo;
-		DataCodecInfo[] currentDataCodecInfos = dataCodecInfos;
-
-		DatasetCodecInfo[] datasetCodecInfos = this.datasetCodecInfos;
-
-		final NestedGrid grid = new NestedGrid(blockSizes, dimensions);
 		final BlockCodec<?>[] blockCodecs = new BlockCodec[m];
 		for (int l = m - 1; l >= 0; --l) {
-			// the innermost block codec serializes whatever the dataset codecs produce,
-			// which is not the dataset's own type if one of them converts (e.g. cast_value)
-			// likewise, it serializes blocks of the shape the dataset codecs produce,
-			// which is not the chunk size if one of them reshapes (e.g. transpose, reshape)
+
+			// The innermost block codec writes the blocks output by dataset codecs.
+			// These may not be the same data type as reported by the dataset if a codec converts type (e.g. cast_value).
+			// Similarly, the dataset codecs may change the shape of blocks.
 			final DataType blockCodecDataType;
 			final int[] blockCodecBlockSize;
 			if (l == 0) {
 				blockCodecDataType = encodedDataType(dataType, datasetCodecInfos);
-				blockCodecBlockSize = encodedBlockSize(blockSizes[0], datasetCodecInfos);
+				blockCodecBlockSize = encodedBlockSize(grid.getBlockSize(0), datasetCodecInfos);
 				if (m > 1 && blockCodecDataType != dataType)
 					throw new N5Exception.N5JsonParseException(
 							"Found a type-changing DatasetCodec (" + dataType + " -> " + blockCodecDataType
 									+ ") on a sharded dataset. Not handled");
 			} else {
 				blockCodecDataType = dataType;
-				blockCodecBlockSize = blockSizes[l];
+				blockCodecBlockSize = grid.getBlockSize(l);
 			}
 
 			blockCodecs[l] = currentBlockCodecInfo.create(blockCodecDataType, blockCodecBlockSize, currentDataCodecInfos);
@@ -223,14 +212,35 @@ public class DatasetAttributes implements Serializable {
 			}
 		}
 
-		// add dataset codecs
-		blockCodecs[0] = blockCodecWithDatasetCodecs(this, blockCodecs[0], blockSizes[0], datasetCodecInfos);
+		blockCodecs[0] = blockCodecWithDatasetCodecs(attrs, blockCodecs[0], grid.getBlockSize(0), datasetCodecInfos);
+		return blockCodecs;
+	}
 
-		return new DefaultDatasetAccess<>(grid, blockCodecs);
+	protected static NestedGrid createGrid(DatasetAttributes attrs) {
+		
+		final BlockCodecInfo blockCodecInfo = attrs.getBlockCodecInfo();
+		final int m = nestingDepth(blockCodecInfo);
+
+		// There are m codecs: 1 DataBlock codecs, and m-1 shard codecs.
+		// The inner-most codec (the DataBlock codec) is at index 0.
+		final int[][] blockSizes = new int[m][];
+
+		// NestedGrid validates block sizes, so instantiate it before creating the blockCodecs
+		// blockCodecInfo.create below could fail unexpectedly with invalid
+		// blockSizes so validate first
+		blockSizes[m - 1] = attrs.getBlockSize();
+		BlockCodecInfo tmpInfo = blockCodecInfo;
+		for (int l = m - 1; l > 0; --l) {
+			final ShardCodecInfo info = (ShardCodecInfo)tmpInfo;
+			blockSizes[l - 1] = info.getInnerBlockSize();
+			tmpInfo = info.getInnerBlockCodecInfo();
+		}
+
+		return new NestedGrid(blockSizes, attrs.getDimensions());
 	}
 
 	@SuppressWarnings("unchecked")
-	private static BlockCodec<?> blockCodecWithDatasetCodecs(final DatasetAttributes attributes, final BlockCodec<?> blockCodec,
+	protected static BlockCodec<?> blockCodecWithDatasetCodecs(final DatasetAttributes attributes, final BlockCodec<?> blockCodec,
 			final int[] chunkSize, final DatasetCodecInfo[] datasetCodecInfos) {
 
 		BlockCodec<?> result = blockCodec;
@@ -239,17 +249,18 @@ public class DatasetAttributes implements Serializable {
 			// The data type stored on disk may differ from the block data type
 			// (e.g. due to presence of a CastValueCodec)
 			// infer the source data type for each DatasetCodec in the chain
-			final DataType[] sourceDataTypes = new DataType[datasetCodecInfos.length];
+
 			DataType currentDataType = attributes.getDataType();
+			final DataType[] sourceDataTypes = new DataType[datasetCodecInfos.length];
 
 			// Likewise, the shape of the blocks a codec receives may differ from the
 			// chunk size (e.g. after a transpose or reshape)
 			final SourceBlockSize[] sourceBlockSizes = new SourceBlockSize[datasetCodecInfos.length];
 			UnaryOperator<int[]> upstream = UnaryOperator.identity();
 
-			// Each concatenate makes its codec run before the one wrapped so far, so
-			// wrapping the array back to front leaves it applied front to back on encode
-			// (the order the zarr v3 spec lists codecs in). Walk the types the same way:
+			// Each concatenate makes its DatasetCodec run before the one wrapped.
+			// So wrapping the DatasetCodecs back to front ensures they are	applied front to back on encode.
+			// Similarly for types:
 			// sourceDataTypes[i] is the type of the blocks codec i is handed on encode.
 			for (int i = 0; i < datasetCodecInfos.length; ++i) {
 				sourceDataTypes[i] = currentDataType;
