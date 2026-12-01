@@ -10,6 +10,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -132,17 +133,27 @@ public interface N5Reader extends AutoCloseable {
 			return s.toString();
 		}
 
+		/**
+		 * Versions are equal if they are of the same class, and have the same
+		 * major, minor, patch, and suffix. (Subclasses represent different
+		 * version schemes. {@code ZarrVersion 2} is not equal to N5 {@code Version 2.0.0})
+		 */
 		@Override
 		public boolean equals(final Object other) {
 
-			if (other instanceof Version) {
-				final Version otherVersion = (Version)other;
-				return (major == otherVersion.major) &
-						(minor == otherVersion.minor) &
-						(patch == otherVersion.patch) &
-						(suffix.equals(otherVersion.suffix));
-			} else
+			if (other == null || other.getClass() != getClass())
 				return false;
+			final Version otherVersion = (Version)other;
+			return (major == otherVersion.major) &
+					(minor == otherVersion.minor) &
+					(patch == otherVersion.patch) &
+					(suffix.equals(otherVersion.suffix));
+		}
+
+		@Override
+		public int hashCode() {
+
+			return Objects.hash(getClass(), major, minor, patch, suffix);
 		}
 
 		/**
