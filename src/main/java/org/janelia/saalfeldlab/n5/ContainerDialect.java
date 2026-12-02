@@ -457,16 +457,30 @@ public interface ContainerDialect {
 			Class<T> clazz) throws N5IOException, N5JsonParseException, N5ClassCastException;
 
 	/**
-	 * Sets mandatory dataset attributes of the dataset at the given {@code path}.
-	 * Creates the dataset if it does not exist.
+	 * Replaces the mandatory dataset attributes of the existing dataset at
+	 * {@code path}, e.g., to change its dimensions. (Use
+	 * {@link #createDataset} to create a dataset.)
+	 * <p>
+	 * Other attributes of {@code path} are not changed. Existing chunks are
+	 * not changed either, so changing, e.g., the data type or block size of a
+	 * dataset that has chunks may make them unreadable.
 	 *
-	 * @param path dataset path
-	 * @param attributes the dataset attributes
-	 * @throws N5IOException TODO
+	 * @param path
+	 * 		dataset path
+	 * @param attributes
+	 * 		the dataset attributes
+	 *
+	 * @throws N5IOException
+	 * 		if {@code path} is not a dataset (nothing is written), or the
+	 * 		attributes cannot be read or written
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object, or the stored dataset attributes are
+	 * 		invalid (see {@link #datasetExists}). Nothing is written.
 	 */
 	void setDatasetAttributes(
 			N5DirectoryPath path,
-			DatasetAttributes attributes) throws N5IOException;
+			DatasetAttributes attributes) throws N5IOException, N5JsonParseException;
 
 	/**
 	 * Creates a group at the given {@code path}.
