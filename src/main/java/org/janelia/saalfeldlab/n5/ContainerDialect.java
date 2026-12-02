@@ -375,38 +375,86 @@ public interface ContainerDialect {
 			Map<String, ?> attributes) throws N5IOException, N5JsonParseException;
 
 	/**
-	 * Remove the attribute with the given {@code attributePath} from the
-	 * dataset or group at {@code path}.
+	 * Removes the attribute at {@code attributePath} from the group or
+	 * dataset at {@code path}.
+	 * <p>
+	 * Attribute paths address the attributes as returned by
+	 * {@link #getAttributes} (see {@link #setAttributes}). Attribute path "/"
+	 * removes all attributes.
+	 * <p>
+	 * If {@code path} is not a group or dataset, or has no attributes,
+	 * nothing is removed and nothing is written.
 	 *
-	 * @param path group or dataset path
-	 * @param attributePath of attribute to remove
-	 * @return true if attribute removed, else false
-	 * @throws N5IOException TODO
+	 * @param path
+	 * 		group or dataset path
+	 * @param attributePath
+	 * 		the attribute path
+	 *
+	 * @return {@code true} if an attribute was removed
+	 *
+	 * @throws N5IOException
+	 * 		if the attributes cannot be read or written
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object (they are not overwritten, also not
+	 * 		for attribute path "/")
 	 */
 	boolean removeAttribute(
 			N5DirectoryPath path,
-			String attributePath) throws N5IOException;
-
+			String attributePath) throws N5IOException, N5JsonParseException;
 
 	/**
-	 * Remove and return the attribute of type {@code T} with the given {@code
-	 * attributePath} from the dataset or group at {@code path}.
+	 * Removes the attribute at {@code attributePath} from the group or
+	 * dataset at {@code path}, if it is of type {@code T}, and returns it.
 	 * <p>
-	 * If an attribute with the given {@code attributePath} exists, but is not
-	 * of type {@code T}, it is not removed.
+	 * If an attribute exists at {@code attributePath}, but cannot be read as
+	 * {@code T}, it is not removed, and {@link N5ClassCastException} is
+	 * thrown.
+	 * <p>
+	 * A json {@code null} is a valid value of any type {@code T}: it is
+	 * removed, and returned as {@code JsonNull.INSTANCE} if {@code clazz} is
+	 * {@code JsonElement.class} or {@code JsonNull.class} (as
+	 * {@link #getAttribute} returns it), and as {@code null} otherwise. So a
+	 * {@code null} return value does not tell whether a json {@code null} was
+	 * removed or nothing was removed. (Use
+	 * {@link #removeAttribute(N5DirectoryPath, String)} if that matters.)
+	 * <p>
+	 * Attribute paths address the attributes as returned by
+	 * {@link #getAttributes} (see {@link #setAttributes}). Attribute path "/"
+	 * removes all attributes, if the attributes as a whole can be read as
+	 * {@code T} (e.g., {@code clazz} is {@code JsonObject.class} or
+	 * {@code Map.class}), and returns them.
+	 * <p>
+	 * If {@code path} is not a group or dataset, or has no attributes,
+	 * nothing is removed and nothing is written.
 	 *
-	 * @param path group or dataset path
-	 * @param attributePath of attribute to remove
-	 * @param clazz of the attribute to remove
-	 * @param <T> of the attribute
-	 * @return the removed attribute, as {@code T}, or {@code null} if no
-	 *         matching attribute
-	 * @throws N5Exception if removing the attribute failed, parsing the attribute failed, or the attribute cannot be interpreted as T
+	 * @param path
+	 * 		group or dataset path
+	 * @param attributePath
+	 * 		the attribute path
+	 * @param clazz
+	 * 		the attribute type
+	 * @param <T>
+	 * 		the attribute type
+	 *
+	 * @return the removed attribute, or {@code null} if nothing was removed
+	 * 		(or a json {@code null} was removed, and {@code clazz} is not
+	 * 		{@code JsonElement.class} or {@code JsonNull.class})
+	 *
+	 * @throws N5IOException
+	 * 		if the attributes cannot be read or written
+	 * @throws N5JsonParseException
+	 * 		if the stored attributes are empty, or cannot be parsed as json,
+	 * 		or are json but not an object (they are not overwritten, also not
+	 * 		for attribute path "/")
+	 * @throws N5ClassCastException
+	 * 		if the attribute exists but cannot be read as {@code T} (it is not
+	 * 		removed)
 	 */
 	<T> T removeAttribute(
 			N5DirectoryPath path,
 			String attributePath,
-			Class<T> clazz) throws N5Exception; // TODO: exception types
+			Class<T> clazz) throws N5IOException, N5JsonParseException, N5ClassCastException;
 
 	/**
 	 * Sets mandatory dataset attributes of the dataset at the given {@code path}.

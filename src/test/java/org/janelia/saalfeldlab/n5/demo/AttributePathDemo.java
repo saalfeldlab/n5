@@ -137,7 +137,7 @@ public class AttributePathDemo {
 		System.out.println("");
 
 		n5.removeAttribute(group, "/");
-		System.out.println(getRawJson(n5, group)); // null
+		System.out.println(getRawJson(n5, group)); // {}
 
 		n5.setAttribute(group, "one/[2]/three/[4]", 5);
 		System.out.println(getRawJson(n5, group)); // {"one":[null,null,{"three":[0,0,0,0,5]}]}

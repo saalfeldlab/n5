@@ -9,6 +9,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
@@ -21,6 +24,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.janelia.saalfeldlab.n5.N5Exception.N5ClassCastException;
 import org.janelia.saalfeldlab.n5.N5Exception.N5JsonParseException;
 import org.janelia.saalfeldlab.n5.N5Path.N5DirectoryPath;
 import org.junit.After;
@@ -393,5 +397,190 @@ public class N5DialectTest {
 			assertEquals(message, content, readAttributesFile("group"));
 			assertEquals(message, JsonParser.parseString(content), dialect.getAttributes(N5DirectoryPath.of("group")));
 		}
+	}
+
+	private void assertAttributesFile(final String message, final String expected, final String group) throws IOException {
+
+		assertEquals(message, JsonParser.parseString(expected), JsonParser.parseString(readAttributesFile(group)));
+	}
+
+	/**
+	 * Removes a top-level attribute, a nested attribute, an array element
+	 * (later elements shift), an attribute whose name needs escaping, and an
+	 * attribute addressed with "..". Removing a missing attribute returns
+	 * {@code false} and changes nothing.
+	 */
+	@Test
+	public void testRemoveAttribute() throws IOException {
+
+		final String content = "{\"a\":1,\"b\":{\"c\":2,\"d\":3},\"e\":[1,2,3],\"f/g\":4,\"h\":5}";
+		final String[][] cases = {
+				// attribute path, expected attributes after removal
+				{"a", "{\"b\":{\"c\":2,\"d\":3},\"e\":[1,2,3],\"f/g\":4,\"h\":5}"},
+				{"b/c", "{\"a\":1,\"b\":{\"d\":3},\"e\":[1,2,3],\"f/g\":4,\"h\":5}"},
+				{"e[1]", "{\"a\":1,\"b\":{\"c\":2,\"d\":3},\"e\":[1,3],\"f/g\":4,\"h\":5}"},
+				{"f\\/g", "{\"a\":1,\"b\":{\"c\":2,\"d\":3},\"e\":[1,2,3],\"h\":5}"},
+				{"b/../h", "{\"a\":1,\"b\":{\"c\":2,\"d\":3},\"e\":[1,2,3],\"f/g\":4}"}};
+		for (int k = 0; k < cases.length; k++) {
+			final String group = "group" + k;
+			final String[] c = cases[k];
+			writeAttributesFile(group, content);
+			dialect.getAttributes(N5DirectoryPath.of(group)); // NB: with caching, the old attributes may be cached
+			assertTrue(c[0], dialect.removeAttribute(N5DirectoryPath.of(group), c[0]));
+			assertAttributesFile(c[0], c[1], group);
+			// NB: run twice: second iteration may use what the first iteration cached
+			for (int i = 0; i < 2; i++)
+				assertEquals(c[0], JsonParser.parseString(c[1]), dialect.getAttributes(N5DirectoryPath.of(group)));
+		}
+		writeAttributesFile("missing", content);
+		for (final String attributePath : new String[]{"x", "a/x", "b/x", "e[3]", "e/x"}) {
+			assertFalse(attributePath, dialect.removeAttribute(N5DirectoryPath.of("missing"), attributePath));
+			assertNull(attributePath, dialect.removeAttribute(N5DirectoryPath.of("missing"), attributePath, Object.class));
+		}
+		assertEquals(content, readAttributesFile("missing"));
+	}
+
+	/**
+	 * Removing a typed attribute returns it. An attribute that cannot be read
+	 * as the requested type throws {@code N5ClassCastException}, and is not
+	 * removed.
+	 */
+	@Test
+	public void testRemoveAttributeTyped() throws IOException {
+
+		final String content = "{\"a\":1,\"b\":\"x\"}";
+		writeAttributesFile("group", content);
+		dialect.getAttributes(N5DirectoryPath.of("group")); // NB: with caching, the old attributes may be cached
+		assertThrows(N5ClassCastException.class, () -> dialect.removeAttribute(N5DirectoryPath.of("group"), "b", Integer.class));
+		assertThrows(N5ClassCastException.class, () -> dialect.removeAttribute(N5DirectoryPath.of("group"), "a", int[].class));
+		assertEquals(content, readAttributesFile("group"));
+		assertEquals(JsonParser.parseString(content), dialect.getAttributes(N5DirectoryPath.of("group")));
+		assertEquals((Integer)1, dialect.removeAttribute(N5DirectoryPath.of("group"), "a", Integer.class));
+		assertAttributesFile("a", "{\"b\":\"x\"}", "group");
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			assertEquals(JsonParser.parseString("{\"b\":\"x\"}"), dialect.getAttributes(N5DirectoryPath.of("group")));
+	}
+
+	/**
+	 * A json null is removed. The typed variant returns {@code JsonNull} for
+	 * {@code JsonElement} and {@code JsonNull}, and {@code null} for any other
+	 * type.
+	 */
+	@Test
+	public void testRemoveAttributeJsonNull() throws IOException {
+
+		final Class<?>[] types = {null, Integer.class, String.class, Object.class, JsonElement.class, JsonNull.class};
+		for (final Class<?> type : types) {
+			final String group = type == null ? "untyped" : type.getSimpleName();
+			writeAttributesFile(group, "{\"a\":null,\"b\":1}");
+			dialect.getAttributes(N5DirectoryPath.of(group)); // NB: with caching, the old attributes may be cached
+			if (type == null)
+				assertTrue(dialect.removeAttribute(N5DirectoryPath.of(group), "a"));
+			else
+				assertEquals(group, type == JsonElement.class || type == JsonNull.class ? JsonNull.INSTANCE : null,
+						dialect.removeAttribute(N5DirectoryPath.of(group), "a", type));
+			assertAttributesFile(group, "{\"b\":1}", group);
+			// NB: run twice: second iteration may use what the first iteration cached
+			for (int i = 0; i < 2; i++)
+				assertEquals(group, JsonParser.parseString("{\"b\":1}"), dialect.getAttributes(N5DirectoryPath.of(group)));
+		}
+	}
+
+	/**
+	 * Attribute path "/" (or anything that normalizes to it) removes all
+	 * attributes, leaving an empty object. The typed variant returns the
+	 * removed attributes.
+	 */
+	@Test
+	public void testRemoveAttributeRoot() throws IOException {
+
+		final String content = "{\"a\":1,\"b\":{\"c\":2}}";
+		for (final String attributePath : new String[]{"/", "", "a/.."}) {
+			for (final boolean typed : new boolean[]{false, true}) {
+				final String group = "group" + attributePath.replaceAll("[/.]", "_") + typed;
+				final String message = "\"" + attributePath + "\" typed=" + typed;
+				writeAttributesFile(group, content);
+				dialect.getAttributes(N5DirectoryPath.of(group)); // NB: with caching, the old attributes may be cached
+				if (typed) {
+					final Map<?, ?> removed = dialect.removeAttribute(N5DirectoryPath.of(group), attributePath, Map.class);
+					assertEquals(message, JsonParser.parseString(content), new Gson().toJsonTree(removed));
+				} else
+					assertTrue(message, dialect.removeAttribute(N5DirectoryPath.of(group), attributePath));
+				assertAttributesFile(message, "{}", group);
+				// NB: run twice: second iteration may use what the first iteration cached
+				for (int i = 0; i < 2; i++)
+					assertEquals(message, new JsonObject(), dialect.getAttributes(N5DirectoryPath.of(group)));
+			}
+		}
+	}
+
+	/**
+	 * Removing from a path that is not a group or dataset, or has no
+	 * attributes, removes nothing, and creates nothing.
+	 */
+	@Test
+	public void testRemoveAttributeOfNonNode() throws IOException {
+
+		Files.write(root.resolve("afile"), new byte[]{1, 2, 3});
+		Files.createDirectories(root.resolve("noattrs"));
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++) {
+			for (final String path : new String[]{"missing", "missing/deeper", "afile", "afile/deeper", "noattrs"}) {
+				for (final String attributePath : new String[]{"a", "/"}) {
+					assertFalse(path, dialect.removeAttribute(N5DirectoryPath.of(path), attributePath));
+					assertNull(path, dialect.removeAttribute(N5DirectoryPath.of(path), attributePath, Object.class));
+				}
+			}
+		}
+		assertFalse(Files.exists(root.resolve("missing")));
+		assertEquals(3, Files.size(root.resolve("afile")));
+		assertFalse(Files.exists(root.resolve("noattrs").resolve(ATTRIBUTES_JSON)));
+	}
+
+	/**
+	 * Attributes that cannot be read are an IO error.
+	 */
+	@Test
+	public void testRemoveAttributeUnreadable() throws IOException {
+
+		Files.createDirectories(root.resolve("attrsIsDir").resolve(ATTRIBUTES_JSON));
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++) {
+			for (final String attributePath : new String[]{"a", "/"}) {
+				assertIOError(attributePath, () -> dialect.removeAttribute(N5DirectoryPath.of("attrsIsDir"), attributePath));
+				assertIOError(attributePath, () -> dialect.removeAttribute(N5DirectoryPath.of("attrsIsDir"), attributePath, Object.class));
+			}
+		}
+	}
+
+	/**
+	 * Stored attributes that cannot be parsed as json (including an empty
+	 * attributes file), or are json but not an object, are a parse error, and
+	 * are not overwritten (also not when removing "/").
+	 */
+	@Test
+	public void testRemoveAttributeMalformed() throws IOException {
+
+		final String[][] malformed = {
+				{"malformed", "{ not json"},
+				{"empty", ""},
+				{"array", "[1,2]"},
+				{"primitive", "42"},
+				{"jsonnull", "null"}};
+		for (final String[] c : malformed)
+			writeAttributesFile(c[0], c[1]);
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++) {
+			for (final String[] c : malformed) {
+				for (final String attributePath : new String[]{"a", "/"}) {
+					final String message = c[0] + " " + attributePath;
+					assertThrows(message, N5JsonParseException.class, () -> dialect.removeAttribute(N5DirectoryPath.of(c[0]), attributePath));
+					assertThrows(message, N5JsonParseException.class, () -> dialect.removeAttribute(N5DirectoryPath.of(c[0]), attributePath, Object.class));
+				}
+			}
+		}
+		for (final String[] c : malformed)
+			assertEquals(c[0], c[1], readAttributesFile(c[0]));
 	}
 }
