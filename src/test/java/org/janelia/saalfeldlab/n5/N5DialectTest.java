@@ -801,4 +801,64 @@ public class N5DialectTest {
 		for (final String[] c : malformed)
 			assertEquals(c[0], c[1], readAttributesFile(c[0]));
 	}
+
+	/**
+	 * Removing a group or dataset removes everything stored under it: nested
+	 * groups and datasets, chunks, attributes (also malformed ones), and other
+	 * files. Removing it again does nothing.
+	 */
+	@Test
+	public void testRemove() throws IOException {
+
+		writeAttributesFile("g", "{\"a\":1}");
+		writeAttributesFile("g/d", "{\"dimensions\":[1],\"blockSize\":[1],\"dataType\":\"int64\",\"compression\":{\"type\":\"raw\"}}");
+		Files.write(root.resolve("g/d/0"), new byte[]{1, 2, 3});
+		writeAttributesFile("g/malformed", "{ not json");
+		Files.write(root.resolve("g/other.txt"), new byte[]{1, 2, 3});
+		writeAttributesFile("h", "{\"a\":1}");
+		// NB: with caching, the hierarchy may be cached
+		for (final String path : new String[]{"g", "g/d", "g/malformed", "h"})
+			assertTrue(path, dialect.groupExists(N5DirectoryPath.of(path)));
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++) {
+			assertTrue(dialect.remove(N5DirectoryPath.of("g")));
+			for (final String path : new String[]{"g", "g/d", "g/malformed"}) {
+				assertFalse(path, dialect.groupExists(N5DirectoryPath.of(path)));
+				assertFalse(path, dialect.datasetExists(N5DirectoryPath.of(path)));
+				assertNull(path, dialect.getAttributes(N5DirectoryPath.of(path)));
+			}
+			assertFalse(Files.exists(root.resolve("g")));
+			assertEquals("{\"a\":1}", readAttributesFile("h"));
+			assertArrayEquals(new String[]{"h"}, dialect.list(N5DirectoryPath.of("")));
+		}
+	}
+
+	/**
+	 * Removing a path that is not a group or dataset (it does not exist, is a
+	 * regular file, or is underneath one) does nothing.
+	 */
+	@Test
+	public void testRemoveNonNode() throws IOException {
+
+		Files.write(root.resolve("afile"), new byte[]{1, 2, 3});
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			for (final String path : new String[]{"missing", "missing/deeper", "afile", "afile/deeper"})
+				assertTrue(path, dialect.remove(N5DirectoryPath.of(path)));
+		assertEquals(3, Files.size(root.resolve("afile")));
+	}
+
+	/**
+	 * Removing the root removes the container.
+	 */
+	@Test
+	public void testRemoveRoot() throws IOException {
+
+		writeAttributesFile("g", "{\"a\":1}");
+		Files.write(root.resolve("afile"), new byte[]{1, 2, 3});
+		assertTrue(dialect.remove(N5DirectoryPath.of("")));
+		assertFalse(Files.exists(root));
+		assertFalse(dialect.groupExists(N5DirectoryPath.of("")));
+		assertFalse(dialect.groupExists(N5DirectoryPath.of("g")));
+	}
 }
