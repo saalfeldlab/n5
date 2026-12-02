@@ -465,8 +465,24 @@ public interface ContainerDialect {
 
 	/**
 	 * Replaces the mandatory dataset attributes of the existing dataset at
-	 * {@code path}, e.g., to change its dimensions. (Use
-	 * {@link #createDataset} to create a dataset.)
+	 * {@code path}. (Use {@link #createDataset} to create a dataset.)
+	 * <p>
+	 * This exists for modifying or normalizing the dataset attributes of an
+	 * existing dataset, for example, to change its dimensions. Take care not to
+	 * lose information: The stored dataset attributes are replaced by {@code
+	 * attributes} as a whole.
+	 * <p>
+	 * {@code attributes} must be of the {@code DatasetAttributes} subclass of
+	 * this dialect (as returned by {@link #getDatasetAttributes}), which holds
+	 * the format-specific information (e.g., the fill value, chunk key
+	 * encoding, or dimension names of a Zarr array). (The {@link N5Writer}
+	 * methods convert their arguments with {@link
+	 * N5Reader#getConvertedDatasetAttributes}.) So modify the attributes as
+	 * returned by {@link #getDatasetAttributes}, instead of constructing new
+	 * ones. For example, to change the dimensions:
+	 * <pre>{@code
+	 * dialect.setDatasetAttributes(path, dialect.getDatasetAttributes(path).withDimensions(newDimensions));
+	 * }</pre>
 	 * <p>
 	 * Other attributes of {@code path} are not changed. Existing chunks are
 	 * not changed either, so changing, e.g., the data type or block size of a
@@ -475,7 +491,8 @@ public interface ContainerDialect {
 	 * @param path
 	 * 		dataset path
 	 * @param attributes
-	 * 		the dataset attributes
+	 * 		the dataset attributes, of this dialect's {@code DatasetAttributes}
+	 * 		subclass
 	 *
 	 * @throws N5IOException
 	 * 		if {@code path} is not a dataset (nothing is written), or the
@@ -526,11 +543,18 @@ public interface ContainerDialect {
 	 * contain a dataset, is defined by the dialect. (For example, in N5 every
 	 * dataset is also a group, so the group becomes a dataset. In Zarr a group
 	 * cannot be a dataset, so this throws.)
+	 * <p>
+	 * {@code attributes} must be of the {@code DatasetAttributes} subclass of
+	 * this dialect, which holds the format-specific information (e.g., the fill
+	 * value, chunk key encoding, or dimension names of a Zarr array). (The
+	 * {@link N5Writer} methods that call this convert their arguments with
+	 * {@link N5Reader#getConvertedDatasetAttributes}.)
 	 *
 	 * @param path
 	 * 		dataset path
 	 * @param attributes
-	 * 		the dataset attributes
+	 * 		the dataset attributes, of this dialect's {@code DatasetAttributes}
+	 * 		subclass
 	 *
 	 * @throws N5IOException
 	 * 		if {@code path} or one of its parents is a regular file, or the
