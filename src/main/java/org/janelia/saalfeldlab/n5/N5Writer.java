@@ -113,11 +113,18 @@ public interface N5Writer extends N5Reader {
 	}
 
 	/**
-	 * Sets mandatory dataset attributes.
+	 * Replaces the mandatory dataset attributes of an existing dataset, e.g.,
+	 * to change its dimensions. (Use
+	 * {@link #createDataset(String, DatasetAttributes)} to create a dataset.)
+	 * <p>
+	 * Other attributes are not changed. Existing chunks are not changed
+	 * either, so changing, e.g., the data type or block size of a dataset that
+	 * has chunks may make them unreadable.
 	 *
 	 * @param datasetPath dataset path
 	 * @param datasetAttributes the dataset attributes
-	 * @throws N5Exception the exception
+	 * @throws N5Exception if {@code datasetPath} is not a dataset, or the
+	 *         attributes cannot be read, parsed, or written
 	 */
 	void setDatasetAttributes(
 			String datasetPath,

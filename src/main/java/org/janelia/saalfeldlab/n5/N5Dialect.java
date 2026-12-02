@@ -240,10 +240,10 @@ public final class N5Dialect implements ContainerDialect {
 	@Override
 	public void setDatasetAttributes(
 			final N5DirectoryPath path,
-			final DatasetAttributes attributes) throws N5IOException {
+			final DatasetAttributes attributes) throws N5IOException, N5JsonParseException {
 
-		if (!store.isDirectory(path))
-			store.createDirectories(path);
+		if (!datasetExists(path))
+			throw new N5IOException("Not a dataset: " + path);
 		setAttributes(path, attributes.asMap());
 	}
 

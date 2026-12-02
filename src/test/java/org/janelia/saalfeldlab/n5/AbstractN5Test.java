@@ -747,15 +747,23 @@ public abstract class AbstractN5Test {
 	@Test
 	public void testDatasetAttributes() {
 
-		final String dset = "";
+		final String dset = "dataset";
 		final String key = "user-attr";
 		final String value = "value";
 		try (final N5Writer n5 = createTempN5Writer()) {
 
+			n5.createDataset(dset, new DatasetAttributes(new long[]{5}, new int[]{5}, DataType.INT32));
 			n5.setAttribute(dset, key, value);
-			n5.setDatasetAttributes(dset, new DatasetAttributes(new long[]{5}, new int[]{5}, DataType.INT32));
-			assertNotNull(n5.getDatasetAttributes(dset));
+			n5.setDatasetAttributes(dset, new DatasetAttributes(new long[]{10}, new int[]{5}, DataType.INT32));
+			assertArrayEquals(new long[]{10}, n5.getDatasetAttributes(dset).getDimensions());
 			assertEquals(value, n5.getAttribute(dset, key, String.class));
+
+			// setDatasetAttributes does not create datasets
+			n5.createGroup("group");
+			assertThrows(N5Exception.class, () -> n5.setDatasetAttributes("group", new DatasetAttributes(new long[]{5}, new int[]{5}, DataType.INT32)));
+			assertThrows(N5Exception.class, () -> n5.setDatasetAttributes("missing", new DatasetAttributes(new long[]{5}, new int[]{5}, DataType.INT32)));
+			assertFalse(n5.datasetExists("group"));
+			assertFalse(n5.exists("missing"));
 		}
 	}
 
