@@ -189,11 +189,21 @@ public interface N5Writer extends N5Reader {
 	 * mandatory attributes only. The returned DatasetAttributes should be used
 	 * for future read/write operations on this dataset. It may not be the same
 	 * DatasetAttributes object that was provided, depending on the implementation.
+	 * <p>
+	 * Recursively creates (non-existing) parent groups.
+	 * <p>
+	 * If the dataset already exists, its mandatory attributes are replaced.
+	 * Other attributes and existing chunks are not changed, so changing, e.g.,
+	 * the data type or block size of a dataset that has chunks may make them
+	 * unreadable. Whether an existing group can become a dataset depends on the
+	 * format: in N5 it can, while in Zarr it cannot, and this throws.
 	 *
 	 * @param datasetPath dataset path
 	 * @param datasetAttributes the dataset attributes
 	 * @return DatasetAttributes optimal attributes object to be used for read/write operations
-	 * @throws N5Exception
+	 * @throws N5Exception if the dataset cannot be created, e.g., because
+	 *         {@code datasetPath} or one of its parents is a regular file, or
+	 *         the stored attributes cannot be read or parsed
 	 */
 	DatasetAttributes createDataset(
 			String datasetPath,

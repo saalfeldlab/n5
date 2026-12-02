@@ -507,16 +507,35 @@ public interface ContainerDialect {
 	void createGroup(N5DirectoryPath path) throws N5IOException, N5JsonParseException;
 
 	/**
-	 * Creates a dataset. This does not create any data but the path and
-	 * mandatory attributes only.
+	 * Creates a dataset at {@code path}. This does not create any data, only
+	 * the mandatory dataset attributes.
+	 * <p>
+	 * Recursively creates (non-existing) parent groups.
+	 * <p>
+	 * If the dataset already exists, its mandatory attributes are replaced.
+	 * Other attributes and existing chunks are not changed, so changing, e.g.,
+	 * the data type or block size of a dataset that has chunks may make them
+	 * unreadable. Whether a group can become a dataset, or a dataset can
+	 * contain a dataset, is defined by the dialect. (For example, in N5 every
+	 * dataset is also a group, so the group becomes a dataset. In Zarr a group
+	 * cannot be a dataset, so this throws.)
 	 *
-	 * @param path dataset path
-	 * @param attributes the dataset attributes
-	 * @throws N5IOException TODO
+	 * @param path
+	 * 		dataset path
+	 * @param attributes
+	 * 		the dataset attributes
+	 *
+	 * @throws N5IOException
+	 * 		if {@code path} or one of its parents is a regular file, or the
+	 * 		dataset cannot be created.
+	 * @throws N5JsonParseException
+	 * 		if the dialect has to read the stored attributes of {@code path} or
+	 * 		one of its parents (e.g., to keep other attributes stored in the
+	 * 		same file), and they cannot be parsed. Nothing is written.
 	 */
 	void createDataset(
 			N5DirectoryPath path,
-			DatasetAttributes attributes) throws N5IOException;
+			DatasetAttributes attributes) throws N5IOException, N5JsonParseException;
 
 	/**
 	 * Removes a group or dataset (directory and all contained files).

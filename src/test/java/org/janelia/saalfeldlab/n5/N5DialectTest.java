@@ -728,4 +728,77 @@ public class N5DialectTest {
 		for (final String[] c : malformed)
 			assertEquals(c[0], c[1], readAttributesFile(c[0]));
 	}
+
+	/**
+	 * Creating a dataset creates it and all missing parent groups. An
+	 * existing group (in N5 every dataset is also a group) becomes a dataset,
+	 * and the dataset attributes of an existing dataset are replaced, also if
+	 * they are invalid. Other attributes are not changed.
+	 */
+	@Test
+	public void testCreateDataset() throws IOException {
+
+		writeAttributesFile("group", "{\"a\":1}");
+		writeAttributesFile("dataset", "{\"dimensions\":[1],\"blockSize\":[1],\"dataType\":\"int64\",\"compression\":{\"type\":\"raw\"},\"a\":1}");
+		writeAttributesFile("dimsNegative", "{\"dimensions\":[-10,20],\"blockSize\":[5,5],\"dataType\":\"uint8\",\"compression\":{\"type\":\"raw\"},\"a\":1}");
+		// NB: with caching, the old attributes may be cached
+		dialect.getAttributes(N5DirectoryPath.of("group"));
+		dialect.getAttributes(N5DirectoryPath.of("dataset"));
+		dialect.getAttributes(N5DirectoryPath.of("dimsNegative"));
+		final String[] paths = {"new", "a/b/c", "group", "dataset", "dimsNegative", "dataset/child"};
+		for (final String path : paths)
+			dialect.createDataset(N5DirectoryPath.of(path), DATASET_ATTRIBUTES);
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++) {
+			for (final String path : paths)
+				assertDatasetAttributes(path, N5DirectoryPath.of(path));
+			for (final String path : new String[]{"group", "dataset", "dimsNegative"})
+				assertEquals(path, (Integer)1, dialect.getAttribute(N5DirectoryPath.of(path), "a", Integer.class));
+			for (final String path : new String[]{"a", "a/b"}) {
+				assertTrue(path, dialect.groupExists(N5DirectoryPath.of(path)));
+				assertFalse(path, dialect.datasetExists(N5DirectoryPath.of(path)));
+			}
+		}
+	}
+
+	/**
+	 * Creating a dataset at, or underneath, a regular file is an IO error, and
+	 * so are attributes that cannot be read. Nothing is created or changed.
+	 */
+	@Test
+	public void testCreateDatasetIOError() throws IOException {
+
+		Files.write(root.resolve("afile"), new byte[]{1, 2, 3});
+		Files.createDirectories(root.resolve("attrsIsDir").resolve(ATTRIBUTES_JSON));
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			for (final String path : new String[]{"afile", "afile/deeper", "attrsIsDir"})
+				assertIOError(path, () -> dialect.createDataset(N5DirectoryPath.of(path), DATASET_ATTRIBUTES));
+		assertEquals(3, Files.size(root.resolve("afile")));
+		assertTrue(Files.isDirectory(root.resolve("attrsIsDir").resolve(ATTRIBUTES_JSON)));
+	}
+
+	/**
+	 * Stored attributes that cannot be parsed as json (including an empty
+	 * attributes file), or are json but not an object, are a parse error, and
+	 * are not overwritten.
+	 */
+	@Test
+	public void testCreateDatasetMalformed() throws IOException {
+
+		final String[][] malformed = {
+				{"malformed", "{ not json"},
+				{"empty", ""},
+				{"array", "[1,2]"},
+				{"primitive", "42"},
+				{"jsonnull", "null"}};
+		for (final String[] c : malformed)
+			writeAttributesFile(c[0], c[1]);
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			for (final String[] c : malformed)
+				assertThrows(c[0], N5JsonParseException.class, () -> dialect.createDataset(N5DirectoryPath.of(c[0]), DATASET_ATTRIBUTES));
+		for (final String[] c : malformed)
+			assertEquals(c[0], c[1], readAttributesFile(c[0]));
+	}
 }
