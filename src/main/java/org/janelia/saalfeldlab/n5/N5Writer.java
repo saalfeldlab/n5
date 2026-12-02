@@ -54,44 +54,53 @@ public interface N5Writer extends N5Reader {
 			Map<String, ?> attributes) throws N5Exception;
 
 	/**
-	 * Remove the attribute from group {@code pathName} with key {@code key}.
+	 * Remove the attribute at {@code attributePath} from a group or dataset.
+	 * <p>
+	 * Attribute path "/" removes all attributes. If {@code groupPath} is not
+	 * a group or dataset, or has no attributes, nothing is removed.
 	 *
-	 * @param groupPath group path
+	 * @param groupPath group or dataset path
 	 * @param attributePath of attribute to remove
-	 * @return true if attribute removed, else false
-	 * @throws N5Exception the exception
+	 * @return true if an attribute was removed, else false
+	 * @throws N5Exception if the attributes cannot be read, parsed, or written
 	 */
 	boolean removeAttribute(String groupPath, String attributePath) throws N5Exception;
 
 	/**
-	 * Remove the attribute from group {@code pathName} with key {@code key} and
-	 * type {@code T}.
+	 * Remove the attribute at {@code attributePath} from a group or dataset,
+	 * if it is of type {@code T}, and return it.
 	 * <p>
-	 * If an attribute at {@code pathName} and {@code key} exists, but is not of
-	 * type {@code T}, it is not removed.
+	 * If an attribute exists at {@code attributePath}, but cannot be read as
+	 * {@code T}, it is not removed (and an exception is thrown). A json
+	 * {@code null} is removed, and returned as {@code JsonNull.INSTANCE} if
+	 * {@code clazz} is {@code JsonElement.class} or {@code JsonNull.class},
+	 * and as {@code null} otherwise. Attribute path "/" removes all
+	 * attributes.
 	 *
-	 * @param groupPath group path
+	 * @param groupPath group or dataset path
 	 * @param attributePath of attribute to remove
 	 * @param clazz of the attribute to remove
 	 * @param <T> of the attribute
-	 * @return the removed attribute, as {@code T}, or {@code null} if no
-	 *         matching attribute
-	 * @throws N5Exception if removing he attribute failed, parsing the attribute failed, or the attribute cannot be interpreted as T
+	 * @return the removed attribute, as {@code T}, or {@code null} if nothing
+	 *         was removed (or a json {@code null} was removed, and
+	 *         {@code clazz} is not {@code JsonElement.class} or
+	 *         {@code JsonNull.class})
+	 * @throws N5Exception if the attributes cannot be read, parsed, or
+	 *         written, or the attribute cannot be read as {@code T}
 	 */
 	<T> T removeAttribute(String groupPath, String attributePath, Class<T> clazz) throws N5Exception;
 
 	/**
-	 * Remove attributes as provided by {@code attributes}.
+	 * Remove attributes as provided by {@code attributePaths}.
 	 * <p>
-	 * If any element of {@code attributes} does not exist, it will be ignored.
-	 * If at least one attribute from {@code attributes} is removed, this will
+	 * If any element of {@code attributePaths} does not exist, it will be ignored.
+	 * If at least one attribute from {@code attributePaths} is removed, this will
 	 * return {@code true}.
 	 *
-	 *
-	 * @param groupPath group path
+	 * @param groupPath group or dataset path
 	 * @param attributePaths to remove
 	 * @return true if any of the listed attributes were removed
-	 * @throws N5Exception the exception
+	 * @throws N5Exception if the attributes cannot be read, parsed, or written
 	 */
 	default boolean removeAttributes(final String groupPath, final List<String> attributePaths) throws N5Exception {
 

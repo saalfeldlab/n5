@@ -3,6 +3,7 @@ package org.janelia.saalfeldlab.n5;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonIOException;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
 import java.lang.reflect.Type;
@@ -169,16 +170,27 @@ public final class N5Dialect implements ContainerDialect {
 		store.writeAttributesJson(path, ATTRIBUTES_JSON, root, gson);
 	}
 
+	private static boolean isRoot(final String normalizedAttributePath) {
+
+		return normalizedAttributePath.isEmpty() || normalizedAttributePath.equals("/");
+	}
+
 	@Override
 	public boolean removeAttribute(
 			final N5DirectoryPath path,
-			final String attributePath) throws N5IOException {
+			final String attributePath) throws N5IOException, N5JsonParseException {
 
-		final JsonElement root = store.readAttributesJson(path, ATTRIBUTES_JSON, gson);
-		if (root == null)
+		final JsonObject root = readStoredAttributes(path);
+		if (root == null || root.isEmpty())
 			return false;
 
 		final String normalizedAttributePath = N5URI.normalizeAttributePath(attributePath);
+
+		if (isRoot(normalizedAttributePath)) {
+			store.writeAttributesJson(path, ATTRIBUTES_JSON, new JsonObject(), gson);
+			return true;
+		}
+
 		if (null != GsonUtils.removeAttribute(root, normalizedAttributePath)) {
 			store.writeAttributesJson(path, ATTRIBUTES_JSON, root, gson);
 			return true;
@@ -191,23 +203,37 @@ public final class N5Dialect implements ContainerDialect {
 	public <T> T removeAttribute(
 			final N5DirectoryPath path,
 			final String attributePath,
-			final Class<T> clazz) throws N5Exception {
+			final Class<T> clazz) throws N5IOException, N5JsonParseException, N5ClassCastException {
 
-		final JsonElement root = store.readAttributesJson(path, ATTRIBUTES_JSON, gson);
-		if (root == null)
+		final JsonObject root = readStoredAttributes(path);
+		if (root == null || root.isEmpty())
 			return null;
 
 		final String normalizedAttributePath = N5URI.normalizeAttributePath(attributePath);
+
+		final JsonElement element = GsonUtils.getAttribute(root, normalizedAttributePath);
+		if (element == null)
+			return null;
+
 		final T obj;
-		try {
-			obj = GsonUtils.removeAttribute(root, normalizedAttributePath, clazz, gson);
-		} catch (JsonSyntaxException | NumberFormatException | ClassCastException e) {
-			throw new N5ClassCastException(e);
+		if (element.isJsonNull()) {
+			// NB: A json null is a valid value of any T. Remove it, and return
+			// it as JsonNull if T is JsonElement or JsonNull, otherwise null.
+			obj = (clazz == JsonElement.class || clazz == JsonNull.class) ? clazz.cast(JsonNull.INSTANCE) : null;
+		} else {
+			try {
+				obj = GsonUtils.parseAttributeElement(element, gson, clazz);
+			} catch (JsonIOException | JsonSyntaxException | NumberFormatException | ClassCastException e) {
+				throw new N5ClassCastException(e);
+			}
 		}
 
-		if (obj != null)
+		if (isRoot(normalizedAttributePath)) {
+			store.writeAttributesJson(path, ATTRIBUTES_JSON, new JsonObject(), gson);
+		} else {
+			GsonUtils.removeAttribute(root, normalizedAttributePath);
 			store.writeAttributesJson(path, ATTRIBUTES_JSON, root, gson);
-
+		}
 		return obj;
 	}
 
