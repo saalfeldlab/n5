@@ -484,11 +484,27 @@ public interface ContainerDialect {
 
 	/**
 	 * Creates a group at the given {@code path}.
+	 * <p>
+	 * If {@code path} is already a group, nothing happens. In particular, its
+	 * attributes are not changed. If {@code path} or one of its parents is a
+	 * dataset, what happens is defined by the dialect. (For example, in N5
+	 * every dataset is also a group, so nothing happens, while in Zarr a
+	 * dataset cannot be a group, or have children, so this throws.)
+	 * <p>
+	 * Recursively creates (non-existing) parent groups.
 	 *
-	 * @param path the path
-	 * @throws N5IOException TODO
+	 * @param path
+	 * 		group path
+	 *
+	 * @throws N5IOException
+	 * 		if {@code path} or one of its parents is a regular file,
+	 * 		or the group cannot be created
+	 * @throws N5JsonParseException
+	 * 		if the dialect has to read the stored metadata of {@code path} or
+	 * 		one of its parents (e.g., to check for a dataset), and it cannot be
+	 * 		parsed
 	 */
-	void createGroup(N5DirectoryPath path) throws N5IOException;
+	void createGroup(N5DirectoryPath path) throws N5IOException, N5JsonParseException;
 
 	/**
 	 * Creates a dataset. This does not create any data but the path and
