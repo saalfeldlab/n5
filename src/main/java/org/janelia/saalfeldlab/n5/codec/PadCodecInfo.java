@@ -50,8 +50,6 @@ public class PadCodecInfo implements DatasetCodecInfo {
 	 * @param fillBytes
 	 *            the bytes of one element of the fill value, or {@code null}
 	 *            for zero. Missing trailing bytes are zero.
-	 * @param byteOrder
-	 *            the byte order of {@code fillBytes}
 	 */
 	public PadCodecInfo(final byte[] fillBytes) {
 
