@@ -538,11 +538,26 @@ public interface ContainerDialect {
 			DatasetAttributes attributes) throws N5IOException, N5JsonParseException;
 
 	/**
-	 * Removes a group or dataset (directory and all contained files).
+	 * Removes {@code path} and everything stored underneath it: groups,
+	 * datasets, their attributes and chunks, and anything else. This does not
+	 * depend on the dialect, that is, {@code path} does not need to be a group
+	 * or dataset.
+	 * <p>
+	 * If {@code path} is not directory-like (it does not exist, is a regular
+	 * file, or is underneath one), nothing happens. What is directory-like
+	 * depends on the storage backend: for example, a directory on a file
+	 * system, a key prefix on an object store such as S3, or a group or
+	 * dataset in HDF5.
+	 * <p>
+	 * Removing the root ({@code ""}) removes the container.
 	 *
-	 * @param path the path to remove
-	 * @return true if removal was successful, false otherwise
-	 * @throws N5IOException TODO
+	 * @param path
+	 * 		the path to remove
+	 *
+	 * @return {@code true} if the removal was successful (or there was nothing to remove)
+	 *
+	 * @throws N5IOException
+	 * 		if {@code path} cannot be removed (it may be partially removed)
 	 */
 	boolean remove(N5DirectoryPath path) throws N5IOException;
 

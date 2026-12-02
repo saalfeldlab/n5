@@ -160,7 +160,7 @@ public interface N5Writer extends N5Reader {
 	 *
 	 * <p>
 	 * <code>{@link #remove(String) remove("")}</code> or
-	 * <code>{@link #remove(String) remove("")}</code> will delete this N5
+	 * <code>{@link #remove(String) remove("/")}</code> will delete this N5
 	 * container. Please note that no checks for safety will be performed,
 	 * e.g. <code>{@link #remove(String) remove("..")}</code> will try to
 	 * recursively delete the parent directory of this N5 container which
@@ -168,8 +168,10 @@ public interface N5Writer extends N5Reader {
 	 * is empty.
 	 *
 	 * @param groupPath group path
-	 * @return true if removal was successful, false otherwise
-	 * @throws N5Exception the exception
+	 * @return true if there is no group or dataset at {@code groupPath}
+	 *         afterwards (also if there was none before)
+	 * @throws N5Exception if {@code groupPath} cannot be removed (it may be
+	 *         partially removed)
 	 */
 	boolean remove(String groupPath) throws N5Exception;
 
