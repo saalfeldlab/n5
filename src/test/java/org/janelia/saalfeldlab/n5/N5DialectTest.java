@@ -661,4 +661,71 @@ public class N5DialectTest {
 		for (final String[] c : malformed)
 			assertEquals(c[0], c[1], readAttributesFile(c[0]));
 	}
+
+	/**
+	 * Creating a group creates it and all missing parent groups. Creating an
+	 * existing group, or a dataset (in N5 every dataset is also a group),
+	 * changes nothing.
+	 */
+	@Test
+	public void testCreateGroup() throws IOException {
+
+		final String groupContent = "{\"a\":1}";
+		writeAttributesFile("group", groupContent);
+		final String datasetContent = "{\"dimensions\":[1],\"blockSize\":[1],\"dataType\":\"int64\",\"compression\":{\"type\":\"raw\"}}";
+		writeAttributesFile("dataset", datasetContent);
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++) {
+			for (final String path : new String[]{"", "/", "new", "a/b/c", "group", "dataset", "dataset/child"}) {
+				dialect.createGroup(N5DirectoryPath.of(path));
+				assertTrue(path, dialect.groupExists(N5DirectoryPath.of(path)));
+			}
+			assertTrue(dialect.groupExists(N5DirectoryPath.of("a")));
+			assertTrue(dialect.groupExists(N5DirectoryPath.of("a/b")));
+			assertTrue(dialect.datasetExists(N5DirectoryPath.of("dataset")));
+		}
+		assertEquals(groupContent, readAttributesFile("group"));
+		assertEquals(datasetContent, readAttributesFile("dataset"));
+		assertFalse(Files.exists(root.resolve("new").resolve(ATTRIBUTES_JSON)));
+	}
+
+	/**
+	 * Creating a group at, or underneath, a regular file is an IO error.
+	 */
+	@Test
+	public void testCreateGroupIOError() throws IOException {
+
+		Files.write(root.resolve("afile"), new byte[]{1, 2, 3});
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			for (final String path : new String[]{"afile", "afile/deeper"})
+				assertIOError(path, () -> dialect.createGroup(N5DirectoryPath.of(path)));
+		assertEquals(3, Files.size(root.resolve("afile")));
+	}
+
+	/**
+	 * In N5, creating a group does not read attributes, so a group with
+	 * malformed attributes can be "created" (it already exists), and the
+	 * attributes are not changed.
+	 */
+	@Test
+	public void testCreateGroupMalformed() throws IOException {
+
+		final String[][] malformed = {
+				{"malformed", "{ not json"},
+				{"empty", ""},
+				{"array", "[1,2]"},
+				{"dimsNegative", "{\"dimensions\":[-10,20],\"blockSize\":[5,5],\"dataType\":\"uint8\",\"compression\":{\"type\":\"raw\"}}"}};
+		for (final String[] c : malformed)
+			writeAttributesFile(c[0], c[1]);
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++)
+			for (final String[] c : malformed) {
+				dialect.createGroup(N5DirectoryPath.of(c[0]));
+				dialect.createGroup(N5DirectoryPath.of(c[0] + "/child"));
+				assertTrue(c[0], dialect.groupExists(N5DirectoryPath.of(c[0] + "/child")));
+			}
+		for (final String[] c : malformed)
+			assertEquals(c[0], c[1], readAttributesFile(c[0]));
+	}
 }

@@ -145,10 +145,13 @@ public interface N5Writer extends N5Reader {
 	}
 
 	/**
-	 * Creates a group (directory)
+	 * Creates a group. If the group already exists, nothing happens.
+	 * <p>
+	 * Recursively creates (non-existing) parent groups.
 	 *
 	 * @param groupPath the path
-	 * @throws N5Exception the exception
+	 * @throws N5Exception if the group cannot be created, e.g., because
+	 *         {@code groupPath} or one of its parents is a regular file
 	 */
 	void createGroup(String groupPath) throws N5Exception;
 
