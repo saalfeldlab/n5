@@ -753,7 +753,10 @@ public class DefaultDatasetAccess<T> implements DatasetAccess<T> {
 
 			// This extracting chunks will not work if num_array_elements != num_block_elements.
 			// But we'll deal with that later if it becomes a problem...
-			final DataBlock<T> chunk = blockFactory.createDataBlock(destSize, chunkPos);
+			//
+			// chunkPos need not be cloned because Region.gridPositions returns a List of unique positions
+			// each of which is passed to one chunk here.
+			final DataBlock<T> chunk = blockFactory.createDataBlock(destSize.clone(), chunkPos);
 			SubArrayCopy.copy(shardData, shardPixelSize, srcPos, chunk.getData(), destSize, destPos, destSize);
 			chunks.add(chunk);
 		}
