@@ -113,13 +113,6 @@ public final class N5Dialect implements ContainerDialect {
 	}
 
 	@Override
-	public boolean datasetExists(
-			final N5DirectoryPath path) throws N5IOException, N5JsonParseException {
-
-		return getDatasetAttributes(path) != null;
-	}
-
-	@Override
 	public boolean groupExists(
 			final N5DirectoryPath path) throws N5IOException {
 

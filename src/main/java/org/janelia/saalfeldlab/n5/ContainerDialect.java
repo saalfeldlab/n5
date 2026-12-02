@@ -163,6 +163,10 @@ public interface ContainerDialect {
 	 * A corrupt dataset is not reported as a missing one: if the mandatory
 	 * dataset attributes are present but invalid, this throws
 	 * {@code N5JsonParseException} rather than returning {@code false}.
+	 * <p>
+	 * The default implementation tests whether {@link #getDatasetAttributes}
+	 * returns non-{@code null}. Dialects may override it with a cheaper check
+	 * that gives the same result.
 	 *
 	 * @param path
 	 * 		path to check
@@ -177,7 +181,10 @@ public interface ContainerDialect {
 	 * 		{@code null}), or if the mandatory dataset attributes are present
 	 * 		but invalid.
 	 */
-	boolean datasetExists(N5DirectoryPath path) throws N5IOException, N5JsonParseException;
+	default boolean datasetExists(N5DirectoryPath path) throws N5IOException, N5JsonParseException {
+
+		return getDatasetAttributes(path) != null;
+	}
 
 	/**
 	 * Test whether a group exists at a given path.
