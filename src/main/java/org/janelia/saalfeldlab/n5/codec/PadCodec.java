@@ -43,8 +43,6 @@ public class PadCodec<T> implements DatasetCodec<T, T> {
 	 *            the bytes of one element of the fill value, or {@code null}
 	 *            for zero ({@code ""} for {@link DataType#STRING}). Missing
 	 *            trailing bytes are zero.
-	 * @param byteOrder
-	 *            the byte order of {@code fillBytes}
 	 */
 	public PadCodec(final int[] chunkSize, final DataType dataType, final byte[] fillBytes) {
 
