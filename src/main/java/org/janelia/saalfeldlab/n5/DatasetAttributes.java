@@ -332,6 +332,43 @@ public class DatasetAttributes implements Serializable {
 		return Arrays.stream(position).mapToObj(Long::toString).collect(Collectors.joining("/"));
 	}
 
+	/**
+	 * Returns a copy of these {@code DatasetAttributes} with the given
+	 * {@code dimensions}. Everything else (block size, data type, fill value,
+	 * codecs, sharding, and any format-specific attributes of a subclass) is
+	 * kept.
+	 * <p>
+	 * Use this to change the dimensions of an existing dataset without losing
+	 * information, e.g.,
+	 * <pre>{@code
+	 * n5.setDatasetAttributes(path, n5.getDatasetAttributes(path).withDimensions(newDimensions));
+	 * }</pre>
+	 * <p>
+	 * Subclasses that add attributes must override this method (returning
+	 * their own type), otherwise it throws {@code UnsupportedOperationException}.
+	 *
+	 * @param dimensions
+	 * 		the new dimensions (same number of dimensions as before)
+	 *
+	 * @return a copy of these attributes with the given {@code dimensions}
+	 *
+	 * @throws IllegalArgumentException
+	 * 		if the number of dimensions differs
+	 * @throws UnsupportedOperationException
+	 * 		if called on a subclass that does not override this method
+	 */
+	public DatasetAttributes withDimensions(final long[] dimensions) {
+
+		// NB: A subclass that does not override this would silently lose its
+		// own attributes in the copy.
+		if (getClass() != DatasetAttributes.class)
+			throw new UnsupportedOperationException(getClass().getName() + " does not override withDimensions");
+
+		if (dimensions.length != getNumDimensions())
+			throw new IllegalArgumentException("Expected " + getNumDimensions() + " dimensions, but got " + dimensions.length);
+		return new DatasetAttributes(dimensions.clone(), blockSize, dataType, defaultValue, blockCodecInfo, datasetCodecInfos, dataCodecInfos);
+	}
+
 	public HashMap<String, Object> asMap() {
 
 		final HashMap<String, Object> map = new HashMap<>();

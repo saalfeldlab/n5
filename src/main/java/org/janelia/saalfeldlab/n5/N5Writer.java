@@ -113,11 +113,27 @@ public interface N5Writer extends N5Reader {
 	}
 
 	/**
-	 * Replaces the mandatory dataset attributes of an existing dataset, e.g.,
-	 * to change its dimensions. (Use
+	 * Replaces the mandatory dataset attributes of an existing dataset. (Use
 	 * {@link #createDataset(String, DatasetAttributes)} to create a dataset.)
 	 * <p>
-	 * Other attributes are not changed. Existing chunks are not changed
+	 * This exists for modifying or normalizing the dataset attributes of an
+	 * existing dataset, for example, to change its dimensions. Take care not to
+	 * lose information: The stored dataset attributes are replaced by {@code
+	 * datasetAttributes} as a whole. Each format has its own {@code
+	 * DatasetAttributes} subclass, which holds format-specific information
+	 * (e.g., the fill value, chunk key encoding, or dimension names of a Zarr
+	 * array). A plain {@code DatasetAttributes} (or one of another format) is
+	 * converted to the format's subclass (see {@link
+	 * #getConvertedDatasetAttributes}), with defaults for everything it does
+	 * not have, which overwrite the stored values. So modify the attributes
+	 * as returned by {@link #getDatasetAttributes(String)} or {@link
+	 * #createDataset(String, DatasetAttributes)}, instead of constructing new
+	 * ones. For example, to change the dimensions:
+	 * <pre>{@code
+	 * n5.setDatasetAttributes(path, n5.getDatasetAttributes(path).withDimensions(newDimensions));
+	 * }</pre>
+	 * <p>
+	 * Other (user) attributes are not changed. Existing chunks are not changed
 	 * either, so changing, e.g., the data type or block size of a dataset that
 	 * has chunks may make them unreadable.
 	 *
