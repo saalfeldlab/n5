@@ -1259,6 +1259,23 @@ public abstract class AbstractN5Test {
 			try (N5Reader n5r = createN5Reader(location)) {
 				assertNotNull(n5r);
 			}
+		}
+	}
+
+	/**
+	 * Reader creation must succeed on an existing container without a
+	 * {@link N5Reader#VERSION_KEY} (without attributes, or with attributes
+	 * but no version). In N5, every directory is a group, and a missing
+	 * version is accepted.
+	 * <p>
+	 * In Zarr, a location without a "zarr_format" attribute is not a valid
+	 * container, so n5-zarr should {@link org.junit.Ignore} this test.
+	 */
+	@Test
+	public void testReaderCreationWithoutVersion() throws IOException, URISyntaxException {
+
+		final String location = tempN5Location() + "-" + UUID.randomUUID();
+		try (N5Writer writer = createTempN5Writer(location)) {
 
 			// existing directory without attributes is okay;
 			// Remove and create to remove attributes store
