@@ -25,6 +25,12 @@ public interface GsonN5Writer extends GsonN5Reader, N5Writer {
 	}
 
 	@Override
+	default <T> void setAttribute(final String path, final String attributePath, final T attribute) throws N5Exception {
+
+		getContainerDialect().setAttribute(N5Path.N5DirectoryPath.of(path), attributePath, attribute);
+	}
+
+	@Override
 	default void setAttributes(final String path, final Map<String, ?> attributes) throws N5Exception {
 
 		getContainerDialect().setAttributes(N5Path.N5DirectoryPath.of(path), attributes);
