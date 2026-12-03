@@ -93,6 +93,12 @@ public interface ContainerDialect {
 	 * Note, that whole attribute subtrees may be retrieved (as
 	 * {@code JsonObject.class}, or {@code Map.class}). For example,
 	 * {@code attributePath="/"} refers to the whole attribute tree.
+	 * <p>
+	 * Attribute paths address the attributes as returned by
+	 * {@link #getAttributes}, except that a dialect may map some attribute
+	 * paths to other values (e.g., Zarr v2 can map the N5 dataset attribute
+	 * keys, like "dimensions", to the corresponding .zarray values). {@link
+	 * #setAttribute} maps the same attribute paths.
 	 *
 	 * @param path
 	 * 		group or dataset path
@@ -311,7 +317,11 @@ public interface ContainerDialect {
 	/**
 	 * Sets the attribute at {@code attributePath} of the group or dataset at
 	 * {@code path}. Equivalent to {@link #setAttributes} with a single-entry
-	 * map. (See there for which attributes an attribute path addresses.)
+	 * map (see there for which attributes an attribute path addresses), except
+	 * that a dialect may map some attribute paths to other values, as
+	 * {@link #getAttribute} does (e.g., Zarr v2 can map the N5 dataset
+	 * attribute keys, like "dimensions", to the corresponding .zarray
+	 * values).
 	 *
 	 * @param path
 	 * 		group or dataset path

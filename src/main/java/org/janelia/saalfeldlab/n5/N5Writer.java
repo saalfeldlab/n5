@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.io.UncheckedIOException;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -31,13 +30,10 @@ public interface N5Writer extends N5Reader {
 	 * @param <T> the attribute type
 	 * @throws N5Exception the exception
 	 */
-	default <T> void setAttribute(
-			final String groupPath,
-			final String attributePath,
-			final T attribute) throws N5Exception {
-
-		setAttributes(groupPath, Collections.singletonMap(attributePath, attribute));
-	}
+	<T> void setAttribute(
+			String groupPath,
+			String attributePath,
+			T attribute) throws N5Exception;
 
 	/**
 	 * Sets a map of attributes.  The passed attributes are inserted into the
