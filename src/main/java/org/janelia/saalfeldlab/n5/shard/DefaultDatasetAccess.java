@@ -756,7 +756,7 @@ public class DefaultDatasetAccess<T> implements DatasetAccess<T> {
 			//
 			// chunkPos need not be cloned because Region.gridPositions returns a List of unique positions
 			// each of which is passed to one chunk here.
-			final DataBlock<T> chunk = blockFactory.createDataBlock(destSize.clone(), chunkPos);
+			final DataBlock<T> chunk = blockFactory.createDataBlock(destSize, chunkPos);
 			SubArrayCopy.copy(shardData, shardPixelSize, srcPos, chunk.getData(), destSize, destPos, destSize);
 			chunks.add(chunk);
 		}
