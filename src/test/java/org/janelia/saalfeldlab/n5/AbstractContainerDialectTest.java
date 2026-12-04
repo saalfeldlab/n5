@@ -208,6 +208,34 @@ public abstract class AbstractContainerDialectTest {
 	}
 
 	// ┌───────────────────────────────────────────────────────────────────────┐
+	// │ getAttribute:                                                         │
+	// └───────────────────────────────────────────────────────────────────────┘
+
+	/**
+	 * A json null is a valid value of any type: {@code getAttribute} returns
+	 * {@code JsonNull} for {@code JsonElement} and {@code JsonNull}, and
+	 * {@code null} for any other type. This holds for an object member and
+	 * an array element.
+	 */
+	@Test
+	public void testGetAttributeJsonNull() throws IOException {
+
+		writeGroup("group", "{\"a\":null,\"b\":[1,null]}");
+		final Class<?>[] types = {Object.class, String.class, Integer.class, int.class, double[].class,
+				List.class, Map.class, JsonObject.class, JsonElement.class, JsonNull.class};
+		// NB: run twice: second iteration may use what the first iteration cached
+		for (int i = 0; i < 2; i++) {
+			for (final String attributePath : new String[]{"a", "b[1]"}) {
+				for (final Class<?> type : types) {
+					final String msg = attributePath + " as " + type.getSimpleName();
+					assertEquals(msg, type == JsonElement.class || type == JsonNull.class ? JsonNull.INSTANCE : null,
+							dialect.getAttribute(N5DirectoryPath.of("group"), attributePath, type));
+				}
+			}
+		}
+	}
+
+	// ┌───────────────────────────────────────────────────────────────────────┐
 	// │ getAttributes:                                                        │
 	// └───────────────────────────────────────────────────────────────────────┘
 
