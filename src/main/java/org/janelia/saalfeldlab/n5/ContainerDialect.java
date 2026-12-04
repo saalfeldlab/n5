@@ -551,8 +551,9 @@ public interface ContainerDialect {
 	 * the data type or block size of a dataset that has chunks may make them
 	 * unreadable. Whether a group can become a dataset, or a dataset can
 	 * contain a dataset, is defined by the dialect. (For example, in N5 every
-	 * dataset is also a group, so the group becomes a dataset. In Zarr a group
-	 * cannot be a dataset, so this throws.)
+	 * dataset is also a group, so the group becomes a dataset. In Zarr a
+	 * dataset cannot have children, so a group without children becomes a
+	 * dataset, and a group with children throws.)
 	 * <p>
 	 * {@code attributes} must be of the {@code DatasetAttributes} subclass of
 	 * this dialect, which holds the format-specific information (e.g., the fill

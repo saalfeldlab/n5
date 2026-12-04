@@ -120,6 +120,23 @@ public interface HierarchyStore {
 			Gson gson) throws N5IOException;
 
 	/**
+	 * Remove an attributes file from the store. The directory containing it,
+	 * and anything else in that directory, is not changed. If the attributes
+	 * file does not exist, nothing happens.
+	 *
+	 * @param parent
+	 * 		directory containing the attributes file
+	 * @param filename
+	 * 		filename of the attributes file
+	 *
+	 * @throws N5IOException
+	 * 		if an error occurs while removing the attributes file
+	 */
+	void removeAttributesJson(
+			N5DirectoryPath parent,
+			String filename) throws N5IOException;
+
+	/**
 	 * Create a directory and all parent paths along the way. The directory
 	 * and parent paths are discoverable. On a filesystem, this usually means
 	 * that the directories exist, on a key value store that is unaware of

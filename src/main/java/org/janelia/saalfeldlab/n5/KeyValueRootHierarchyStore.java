@@ -81,6 +81,14 @@ public class KeyValueRootHierarchyStore implements HierarchyStore {
 	}
 
 	@Override
+	public void removeAttributesJson(
+			final N5DirectoryPath parent,
+			final String filename) throws N5IOException {
+
+		kvr.delete(parent.resolve(filename).asFile());
+	}
+
+	@Override
 	public void removeDirectory(final N5DirectoryPath path) throws N5IOException {
 
 		kvr.delete(path);

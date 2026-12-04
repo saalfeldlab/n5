@@ -194,6 +194,26 @@ public class HierarchyCacheTest {
 
 
 		// ----------------------------
+		// removeAttributesJson
+		// ----------------------------
+
+		// removing an attributes file calls the delegate
+		store.removeAttributesJson(N5DirectoryPath.of("d/e/f"), "key");
+		expected.incRmAttr();
+		assertEqualCounters(expected, delegate.counters());
+
+		// the attributes file is known to not exist, the directory is still known to exist
+		assertNull(store.readAttributesJson(N5DirectoryPath.of("d/e/f"), "key", gson));
+		assertTrue(store.isDirectory(N5DirectoryPath.of("d/e/f")));
+		assertEqualCounters(expected, delegate.counters());
+
+		// removing an attributes file that is known to not exist should not call the delegate
+		store.removeAttributesJson(N5DirectoryPath.of("d/e/f"), "key");
+		assertEqualCounters(expected, delegate.counters());
+
+
+
+		// ----------------------------
 		// removeDirectory
 		// ----------------------------
 
@@ -286,6 +306,10 @@ public class HierarchyCacheTest {
 				final String filename,
 				final JsonElement attributes,
 				final Gson gson) throws N5IOException {
+		}
+
+		@Override
+		public void removeAttributesJson(final N5DirectoryPath parent, final String filename) throws N5IOException {
 		}
 
 		@Override

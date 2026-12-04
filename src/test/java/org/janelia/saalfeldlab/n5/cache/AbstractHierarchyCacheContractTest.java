@@ -361,4 +361,50 @@ public abstract class AbstractHierarchyCacheContractTest {
 		final JsonElement second = store.readAttributesJson(path("a/b"), FILENAME, GSON);
 		assertEquals(first, second);
 	}
+
+	// ------------------------------------------------------------------------
+	// 7. store_removeAttributesJson
+	// ------------------------------------------------------------------------
+
+	/**
+	 * Assumption 23: After removing a JSON attributes file, reading it
+	 * returns {@code null}.
+	 */
+	@Test
+	public void testRemoveAttributesJson_readReturnsNull() {
+		store.writeAttributesJson(path("a/b"), FILENAME, someJson(), GSON);
+		store.removeAttributesJson(path("a/b"), FILENAME);
+		assertNull(store.readAttributesJson(path("a/b"), FILENAME, GSON));
+	}
+
+	/**
+	 * Assumption 24: Removing a JSON attributes file does not change its
+	 * directory: the directory still exists, is still listed in its parent,
+	 * and its other attributes files and children are unchanged.
+	 * <p>
+	 * This is required because {@link HierarchyCache} only marks the
+	 * attributes file as removed, and keeps everything else cached.
+	 */
+	@Test
+	public void testRemoveAttributesJson_directoryUnchanged() {
+		store.writeAttributesJson(path("a/b"), FILENAME, someJson(), GSON);
+		store.writeAttributesJson(path("a/b"), "other.json", otherJson(), GSON);
+		store.createDirectories(path("a/b/c"));
+		store.removeAttributesJson(path("a/b"), FILENAME);
+		assertTrue(store.isDirectory(path("a/b")));
+		assertTrue(Arrays.asList(store.listDirectories(path("a"))).contains("b"));
+		assertEquals(Arrays.asList("c"), Arrays.asList(store.listDirectories(path("a/b"))));
+		assertEquals(otherJson(), store.readAttributesJson(path("a/b"), "other.json", GSON));
+	}
+
+	/**
+	 * Assumption 25: Removing a JSON attributes file that does not exist does
+	 * not throw, also if its directory does not exist.
+	 */
+	@Test
+	public void testRemoveAttributesJson_nonExistentIsNoOp() {
+		store.createDirectories(path("a/b"));
+		store.removeAttributesJson(path("a/b"), FILENAME); // must not throw
+		store.removeAttributesJson(path("x/y"), FILENAME); // must not throw
+	}
 }

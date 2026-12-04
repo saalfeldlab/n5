@@ -31,6 +31,12 @@ public class TrackingHierarchyStore implements HierarchyStore {
 	}
 
 	@Override
+	public void removeAttributesJson(final N5DirectoryPath parent, final String filename) throws N5Exception.N5IOException {
+		counters.incRmAttr();
+		delegate.removeAttributesJson(parent, filename);
+	}
+
+	@Override
 	public boolean isDirectory(final N5DirectoryPath path) {
 		counters.incIsDir();
 		return delegate.isDirectory(path);
