@@ -806,7 +806,7 @@ public abstract class AbstractN5Test {
 			writer.setAttribute(groupName, "existingValue", 1);
 			assertEquals((Integer)1, writer.getAttribute(groupName, "existingValue", Integer.class));
 			writer.setAttribute(groupName, "existingValue", null);
-			assertThrows(N5ClassCastException.class, () -> writer.getAttribute(groupName, "existingValue", Integer.class));
+			assertNull(writer.getAttribute(groupName, "existingValue", Integer.class));
 			assertEquals(JsonNull.INSTANCE, writer.getAttribute(groupName, "existingValue", JsonElement.class));
 		}
 

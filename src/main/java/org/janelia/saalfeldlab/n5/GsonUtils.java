@@ -20,6 +20,7 @@ import org.janelia.saalfeldlab.n5.readdata.ReadData;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSyntaxException;
@@ -114,13 +115,21 @@ public interface GsonUtils {
 	 * @param <T>
 	 *            return type represented by {@link Type type}
 	 * @return the deserialized attribute object, or {@code null} if
-	 *         {@code attribute} cannot deserialize to {@code T}
+	 *         {@code attribute} is {@code null}. A json null is a valid value
+	 *         of any {@code T}: it is returned as {@code JsonNull.INSTANCE} if
+	 *         {@code type} is {@code JsonElement} or {@code JsonNull}, otherwise
+	 *         as {@code null}.
+	 * @throws ClassCastException
+	 *         if {@code attribute} cannot be deserialized as {@code T}
 	 */
 	@SuppressWarnings("unchecked")
 	static <T> T parseAttributeElement(final JsonElement attribute, final Gson gson, final Type type) throws JsonSyntaxException, NumberFormatException, ClassCastException {
 
 		if (attribute == null)
 			return null;
+
+		if (attribute.isJsonNull())
+			return (type == JsonElement.class || type == JsonNull.class) ? (T) JsonNull.INSTANCE : null;
 
 		final Class<?> clazz = (type instanceof Class<?>) ? ((Class<?>)type) : null;
 		if (clazz != null && clazz.isAssignableFrom(HashMap.class)) {
