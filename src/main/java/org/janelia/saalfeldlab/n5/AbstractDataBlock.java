@@ -23,7 +23,7 @@ public abstract class AbstractDataBlock<T> implements DataBlock<T> {
 			final T data,
 			final ToIntFunction<T> numElements) {
 
-		this.size = size.clone();
+		this.size = size == null ? null : size.clone();
 		this.gridPosition = gridPosition;
 		this.data = data;
 		this.numElements = numElements;
