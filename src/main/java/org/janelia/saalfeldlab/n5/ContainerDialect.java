@@ -511,10 +511,13 @@ public interface ContainerDialect {
 	 * 		if the stored attributes are empty, or cannot be parsed as json,
 	 * 		or are json but not an object, or the stored dataset attributes are
 	 * 		invalid (see {@link #datasetExists}). Nothing is written.
+	 * @throws IllegalArgumentException
+	 * 		if {@code attributes} are not of this dialect's {@code
+	 * 		DatasetAttributes} subclass. Nothing is written.
 	 */
 	void setDatasetAttributes(
 			N5DirectoryPath path,
-			DatasetAttributes attributes) throws N5IOException, N5JsonParseException;
+			DatasetAttributes attributes) throws N5IOException, N5JsonParseException, IllegalArgumentException;
 
 	/**
 	 * Creates a group at the given {@code path}.
@@ -574,10 +577,13 @@ public interface ContainerDialect {
 	 * 		if the dialect has to read the stored attributes of {@code path} or
 	 * 		one of its parents (e.g., to keep other attributes stored in the
 	 * 		same file), and they cannot be parsed. Nothing is written.
+	 * @throws IllegalArgumentException
+	 * 		if {@code attributes} are not of this dialect's {@code
+	 * 		DatasetAttributes} subclass. Nothing is written.
 	 */
 	void createDataset(
 			N5DirectoryPath path,
-			DatasetAttributes attributes) throws N5IOException, N5JsonParseException;
+			DatasetAttributes attributes) throws N5IOException, N5JsonParseException, IllegalArgumentException;
 
 	/**
 	 * Removes {@code path} and everything stored underneath it: groups,
