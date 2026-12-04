@@ -347,6 +347,18 @@ public class HierarchyCache implements HierarchyStore {
 	}
 
 	@Override
+	public void removeAttributesJson(final N5DirectoryPath parent, final String filename) throws N5IOException {
+
+		final N5FilePath path = parent.resolve(filename).asFile();
+		final CacheInfoAttributes info = getOrCreate(path);
+		synchronized (info) {
+			if (!info.isKnownToNotExist())
+				delegate.removeAttributesJson(parent, filename);
+			info.markRemoved();
+		}
+	}
+
+	@Override
 	public boolean isDirectory(final N5DirectoryPath path) {
 
 		final CacheInfoDirectory info = getOrCreate(path);

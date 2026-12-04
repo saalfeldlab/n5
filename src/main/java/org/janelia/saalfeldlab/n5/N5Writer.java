@@ -210,7 +210,9 @@ public interface N5Writer extends N5Reader {
 	 * Other attributes and existing chunks are not changed, so changing, e.g.,
 	 * the data type or block size of a dataset that has chunks may make them
 	 * unreadable. Whether an existing group can become a dataset depends on the
-	 * format: in N5 it can, while in Zarr it cannot, and this throws.
+	 * format: in N5 every dataset is also a group, so the group becomes a
+	 * dataset. In Zarr a dataset cannot have children, so a group without
+	 * children becomes a dataset, and a group with children throws.
 	 *
 	 * @param datasetPath dataset path
 	 * @param datasetAttributes the dataset attributes
