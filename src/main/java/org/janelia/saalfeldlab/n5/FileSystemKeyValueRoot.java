@@ -126,11 +126,18 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 					.filter(Files::isDirectory)
 					.map(a -> path.relativize(a).toString())
 					.toArray(String[]::new);
-		} catch (final NoSuchFileException | NotDirectoryException e) {
+		} catch (final NoSuchFileException e) {
+			throw new N5NoSuchKeyException("No such directory: " + normalPath, e);
+		} catch (final NotDirectoryException e) {
 			// NB: Listing a regular file, or a path underneath one, fails with
 			// NotDirectoryException. That is a missing directory, consistent
 			// with isDirectory() == false.
-			throw new N5NoSuchKeyException("No such directory: " + normalPath, e);
+			// But Windows also reports a symbolic link loop as
+			// NotDirectoryException, and that is an IO error: the path cannot
+			// be resolved at all.
+			if (Files.exists(path) || hasNonDirectoryAncestor(path))
+				throw new N5NoSuchKeyException("No such directory: " + normalPath, e);
+			throw new N5IOException("Failed to list directories: " + normalPath, e);
 		} catch (final IOException | UncheckedIOException e) {
 			throw new N5IOException("Failed to list directories", e);
 		}
