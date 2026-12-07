@@ -132,10 +132,11 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 			// NB: Listing a regular file, or a path underneath one, fails with
 			// NotDirectoryException. That is a missing directory, consistent
 			// with isDirectory() == false.
-			// But Windows also reports a symbolic link loop as
-			// NotDirectoryException, and that is an IO error: the path cannot
-			// be resolved at all.
-			if (Files.exists(path) || hasNonDirectoryAncestor(path))
+			// But Windows also reports a dangling symbolic link and a symbolic
+			// link loop as NotDirectoryException. A dangling link is missing
+			// (notExists), but a loop is an IO error: the path cannot be
+			// resolved at all (neither exists nor notExists).
+			if (Files.exists(path) || Files.notExists(path) || hasNonDirectoryAncestor(path))
 				throw new N5NoSuchKeyException("No such directory: " + normalPath, e);
 			throw new N5IOException("Failed to list directories: " + normalPath, e);
 		} catch (final IOException | UncheckedIOException e) {
