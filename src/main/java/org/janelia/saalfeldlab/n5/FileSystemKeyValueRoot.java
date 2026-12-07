@@ -139,9 +139,12 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 	@Override
 	public void createDirectories(final N5DirectoryPath normalPath) throws N5IOException {
 
+		final Path path = resolve(normalPath);
 		try {
-			createDirectories(resolve(normalPath));
+			createDirectories(path);
 		} catch (NoSuchFileException e) {
+			if (hasNonDirectoryAncestor(path))
+				throw new N5IOException("Failed to create directories: " + normalPath, e);
 			throw new N5NoSuchKeyException("No such file", e);
 		} catch (IOException | UncheckedIOException e) {
 			throw new N5IOException("Failed to create directories", e);
@@ -235,6 +238,22 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 			if (Files.isDirectory(p))
 				return false;
 			if (Files.exists(p) || Files.notExists(p))
+				return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Whether the nearest existing ancestor of {@code path} is not a directory
+	 * (e.g., a regular file). Creating {@code path} then is an IO error, not a
+	 * missing key.
+	 */
+	private static boolean hasNonDirectoryAncestor(final Path path) {
+
+		for (Path p = path.getParent(); p != null; p = p.getParent()) {
+			if (Files.isDirectory(p))
+				return false;
+			if (Files.exists(p))
 				return true;
 		}
 		return false;
