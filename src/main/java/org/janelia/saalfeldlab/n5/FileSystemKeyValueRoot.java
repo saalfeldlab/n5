@@ -127,7 +127,9 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 					.map(a -> path.relativize(a).toString())
 					.toArray(String[]::new);
 		} catch (final NoSuchFileException e) {
-			throw new N5NoSuchKeyException("No such directory: " + normalPath, e);
+			if (isNoSuchKey(path, e))
+				throw new N5NoSuchKeyException("No such directory: " + normalPath, e);
+			throw new N5IOException("Failed to list directories: " + normalPath, e);
 		} catch (final NotDirectoryException e) {
 			// NB: Listing a regular file, or a path underneath one, fails with
 			// NotDirectoryException. That is a missing directory, consistent
@@ -240,15 +242,18 @@ public class FileSystemKeyValueRoot implements KeyValueRoot {
 	 */
 	private static boolean isNoSuchKey(final Path path, final Exception e) {
 
-		if (e instanceof NoSuchFileException)
-			return true;
+		final boolean noSuchFile = e instanceof NoSuchFileException;
 		for (Path p = path.getParent(); p != null; p = p.getParent()) {
 			if (Files.isDirectory(p))
-				return false;
+				return noSuchFile;
 			if (Files.exists(p) || Files.notExists(p))
 				return true;
+			// NB: The ancestor cannot be resolved (e.g., a symbolic link loop).
+			// Then NoSuchFileException does not mean that the key is missing.
+			if (noSuchFile)
+				return false;
 		}
-		return false;
+		return noSuchFile;
 	}
 
 	/**
