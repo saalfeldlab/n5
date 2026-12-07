@@ -121,6 +121,8 @@ public interface GsonUtils {
 	 *         as {@code null}.
 	 * @throws ClassCastException
 	 *         if {@code attribute} cannot be deserialized as {@code T}
+	 *         (also if Gson rejects it with an {@code IllegalArgumentException},
+	 *         e.g., {@code [null,1]} as {@code int[]})
 	 */
 	@SuppressWarnings("unchecked")
 	static <T> T parseAttributeElement(final JsonElement attribute, final Gson gson, final Type type) throws JsonSyntaxException, NumberFormatException, ClassCastException {
@@ -140,18 +142,6 @@ public interface GsonUtils {
 			// noinspection unchecked
 			return (T)retMap;
 		}
-		if (attribute instanceof JsonArray) {
-			final JsonArray array = attribute.getAsJsonArray();
-			try {
-				final T retArray = GsonUtils.getJsonAsArray(gson, array, type);
-				if (retArray != null)
-					return retArray;
-			} catch (final JsonSyntaxException e) {
-				if (type == String.class)
-					//noinspection unchecked
-					return (T)gson.toJson(attribute);
-			}
-		}
 		try {
 			final T parsedResult = gson.fromJson(attribute, type);
 			if (parsedResult == null)
@@ -162,6 +152,11 @@ public interface GsonUtils {
 				//noinspection unchecked
 				return (T)gson.toJson(attribute);
 			throw e;
+		} catch (final IllegalArgumentException e) {
+			// NB: e.g., Gson's array adapter rejects a json null for a primitive element
+			final ClassCastException cce = new ClassCastException("Cannot parse json as type " + type.getTypeName());
+			cce.initCause(e);
+			throw cce;
 		}
 	}
 
@@ -284,84 +279,6 @@ public interface GsonUtils {
 			attributes.put(key, clazz);
 		});
 		return attributes;
-	}
-
-	static <T> T getJsonAsArray(final Gson gson, final JsonArray array, final Class<T> cls) {
-
-		return getJsonAsArray(gson, array, TypeToken.get(cls).getType());
-	}
-
-	@SuppressWarnings("unchecked")
-	static <T> T getJsonAsArray(final Gson gson, final JsonArray array, final Type type) {
-
-		final Class<?> clazz = (type instanceof Class<?>) ? ((Class<?>)type) : null;
-
-		if (type == boolean[].class) {
-			final boolean[] retArray = new boolean[array.size()];
-			for (int i = 0; i < array.size(); i++) {
-				final Boolean value = gson.fromJson(array.get(i), boolean.class);
-				retArray[i] = value;
-			}
-			return (T)retArray;
-		} else if (type == double[].class) {
-			final double[] retArray = new double[array.size()];
-			for (int i = 0; i < array.size(); i++) {
-				final double value = gson.fromJson(array.get(i), double.class);
-				retArray[i] = value;
-			}
-			return (T)retArray;
-		} else if (type == float[].class) {
-			final float[] retArray = new float[array.size()];
-			for (int i = 0; i < array.size(); i++) {
-				final float value = gson.fromJson(array.get(i), float.class);
-				retArray[i] = value;
-			}
-			return (T)retArray;
-		} else if (type == long[].class) {
-			final long[] retArray = new long[array.size()];
-			for (int i = 0; i < array.size(); i++) {
-				final long value = gson.fromJson(array.get(i), long.class);
-				retArray[i] = value;
-			}
-			return (T)retArray;
-		} else if (type == short[].class) {
-			final short[] retArray = new short[array.size()];
-			for (int i = 0; i < array.size(); i++) {
-				final short value = gson.fromJson(array.get(i), short.class);
-				retArray[i] = value;
-			}
-			return (T)retArray;
-		} else if (type == int[].class) {
-			final int[] retArray = new int[array.size()];
-			for (int i = 0; i < array.size(); i++) {
-				final int value = gson.fromJson(array.get(i), int.class);
-				retArray[i] = value;
-			}
-			return (T)retArray;
-		} else if (type == byte[].class) {
-			final byte[] retArray = new byte[array.size()];
-			for (int i = 0; i < array.size(); i++) {
-				final byte value = gson.fromJson(array.get(i), byte.class);
-				retArray[i] = value;
-			}
-			return (T)retArray;
-		} else if (type == char[].class) {
-			final char[] retArray = new char[array.size()];
-			for (int i = 0; i < array.size(); i++) {
-				final char value = gson.fromJson(array.get(i), char.class);
-				retArray[i] = value;
-			}
-			return (T)retArray;
-		} else if (clazz != null && clazz.isArray()) {
-			final Class<?> componentCls = clazz.getComponentType();
-			final Object[] clsArray = (Object[])Array.newInstance(componentCls, array.size());
-			for (int i = 0; i < array.size(); i++) {
-				clsArray[i] = gson.fromJson(array.get(i), componentCls);
-			}
-			// noinspection unchecked
-			return (T)clsArray;
-		}
-		return null;
 	}
 
 	/**
