@@ -9,6 +9,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
@@ -232,6 +233,24 @@ public abstract class AbstractContainerDialectTest {
 							dialect.getAttribute(N5DirectoryPath.of("group"), attributePath, type));
 				}
 			}
+		}
+	}
+
+	/**
+	 * An array with a json null element cannot be read as a primitive array:
+	 * {@code N5ClassCastException}, both from {@code getAttribute} and from
+	 * {@code removeAttribute} (which does not remove it).
+	 */
+	@Test
+	public void testGetAttributeArrayWithNullAsPrimitiveArray() throws IOException {
+
+		writeGroup("group", "{\"a\":[null,1]}");
+		final N5DirectoryPath group = N5DirectoryPath.of("group");
+		for (final Class<?> type : new Class<?>[]{int[].class, double[].class, boolean[].class}) {
+			final String msg = "as " + type.getSimpleName();
+			assertThrows(msg, N5ClassCastException.class, () -> dialect.getAttribute(group, "a", type));
+			assertThrows(msg, N5ClassCastException.class, () -> dialect.removeAttribute(group, "a", type));
+			assertEquals(msg, JsonParser.parseString("[null,1]"), dialect.getAttribute(group, "a", JsonArray.class));
 		}
 	}
 
