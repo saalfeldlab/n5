@@ -1,6 +1,5 @@
 package org.janelia.saalfeldlab.n5;
 
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 
 import org.janelia.saalfeldlab.n5.N5Exception.N5IOException;
@@ -32,7 +31,9 @@ final class N5Asserts {
 	static void assertIOError(final String message, final ThrowingRunnable runnable) {
 
 		final N5IOException e = assertThrows(message, N5IOException.class, runnable);
-		assertFalse((message == null ? "" : message + ": ") + "expected an IO error, not a missing key: " + e,
-				e instanceof N5NoSuchKeyException);
+		// NB: chain e as the cause, so the log shows the underlying exception
+		if (e instanceof N5NoSuchKeyException)
+			throw new AssertionError((message == null ? "" : message + ": ")
+					+ "expected an IO error, not a missing key: " + e, e);
 	}
 }
