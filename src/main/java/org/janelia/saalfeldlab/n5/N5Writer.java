@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.io.UncheckedIOException;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -31,13 +30,10 @@ public interface N5Writer extends N5Reader {
 	 * @param <T> the attribute type
 	 * @throws N5Exception the exception
 	 */
-	default <T> void setAttribute(
-			final String groupPath,
-			final String attributePath,
-			final T attribute) throws N5Exception {
-
-		setAttributes(groupPath, Collections.singletonMap(attributePath, attribute));
-	}
+	<T> void setAttribute(
+			String groupPath,
+			String attributePath,
+			T attribute) throws N5Exception;
 
 	/**
 	 * Sets a map of attributes.  The passed attributes are inserted into the
@@ -54,44 +50,53 @@ public interface N5Writer extends N5Reader {
 			Map<String, ?> attributes) throws N5Exception;
 
 	/**
-	 * Remove the attribute from group {@code pathName} with key {@code key}.
+	 * Remove the attribute at {@code attributePath} from a group or dataset.
+	 * <p>
+	 * Attribute path "/" removes all attributes. If {@code groupPath} is not
+	 * a group or dataset, or has no attributes, nothing is removed.
 	 *
-	 * @param groupPath group path
+	 * @param groupPath group or dataset path
 	 * @param attributePath of attribute to remove
-	 * @return true if attribute removed, else false
-	 * @throws N5Exception the exception
+	 * @return true if an attribute was removed, else false
+	 * @throws N5Exception if the attributes cannot be read, parsed, or written
 	 */
 	boolean removeAttribute(String groupPath, String attributePath) throws N5Exception;
 
 	/**
-	 * Remove the attribute from group {@code pathName} with key {@code key} and
-	 * type {@code T}.
+	 * Remove the attribute at {@code attributePath} from a group or dataset,
+	 * if it is of type {@code T}, and return it.
 	 * <p>
-	 * If an attribute at {@code pathName} and {@code key} exists, but is not of
-	 * type {@code T}, it is not removed.
+	 * If an attribute exists at {@code attributePath}, but cannot be read as
+	 * {@code T}, it is not removed (and an exception is thrown). A json
+	 * {@code null} is removed, and returned as {@code JsonNull.INSTANCE} if
+	 * {@code clazz} is {@code JsonElement.class} or {@code JsonNull.class},
+	 * and as {@code null} otherwise. Attribute path "/" removes all
+	 * attributes.
 	 *
-	 * @param groupPath group path
+	 * @param groupPath group or dataset path
 	 * @param attributePath of attribute to remove
 	 * @param clazz of the attribute to remove
 	 * @param <T> of the attribute
-	 * @return the removed attribute, as {@code T}, or {@code null} if no
-	 *         matching attribute
-	 * @throws N5Exception if removing he attribute failed, parsing the attribute failed, or the attribute cannot be interpreted as T
+	 * @return the removed attribute, as {@code T}, or {@code null} if nothing
+	 *         was removed (or a json {@code null} was removed, and
+	 *         {@code clazz} is not {@code JsonElement.class} or
+	 *         {@code JsonNull.class})
+	 * @throws N5Exception if the attributes cannot be read, parsed, or
+	 *         written, or the attribute cannot be read as {@code T}
 	 */
 	<T> T removeAttribute(String groupPath, String attributePath, Class<T> clazz) throws N5Exception;
 
 	/**
-	 * Remove attributes as provided by {@code attributes}.
+	 * Remove attributes as provided by {@code attributePaths}.
 	 * <p>
-	 * If any element of {@code attributes} does not exist, it will be ignored.
-	 * If at least one attribute from {@code attributes} is removed, this will
+	 * If any element of {@code attributePaths} does not exist, it will be ignored.
+	 * If at least one attribute from {@code attributePaths} is removed, this will
 	 * return {@code true}.
 	 *
-	 *
-	 * @param groupPath group path
+	 * @param groupPath group or dataset path
 	 * @param attributePaths to remove
 	 * @return true if any of the listed attributes were removed
-	 * @throws N5Exception the exception
+	 * @throws N5Exception if the attributes cannot be read, parsed, or written
 	 */
 	default boolean removeAttributes(final String groupPath, final List<String> attributePaths) throws N5Exception {
 
@@ -104,18 +109,38 @@ public interface N5Writer extends N5Reader {
 	}
 
 	/**
-	 * Sets mandatory dataset attributes.
+	 * Replaces the mandatory dataset attributes of an existing dataset. (Use
+	 * {@link #createDataset(String, DatasetAttributes)} to create a dataset.)
+	 * <p>
+	 * This exists for modifying or normalizing the dataset attributes of an
+	 * existing dataset, for example, to change its dimensions. Take care not to
+	 * lose information: The stored dataset attributes are replaced by {@code
+	 * datasetAttributes} as a whole. Each format has its own {@code
+	 * DatasetAttributes} subclass, which holds format-specific information
+	 * (e.g., the fill value, chunk key encoding, or dimension names of a Zarr
+	 * array). A plain {@code DatasetAttributes} (or one of another format) is
+	 * converted to the format's subclass (see {@link
+	 * #getConvertedDatasetAttributes}), with defaults for everything it does
+	 * not have, which overwrite the stored values. So modify the attributes
+	 * as returned by {@link #getDatasetAttributes(String)} or {@link
+	 * #createDataset(String, DatasetAttributes)}, instead of constructing new
+	 * ones. For example, to change the dimensions:
+	 * <pre>{@code
+	 * n5.setDatasetAttributes(path, n5.getDatasetAttributes(path).withDimensions(newDimensions));
+	 * }</pre>
+	 * <p>
+	 * Other (user) attributes are not changed. Existing chunks are not changed
+	 * either, so changing, e.g., the data type or block size of a dataset that
+	 * has chunks may make them unreadable.
 	 *
 	 * @param datasetPath dataset path
 	 * @param datasetAttributes the dataset attributes
-	 * @throws N5Exception the exception
+	 * @throws N5Exception if {@code datasetPath} is not a dataset, or the
+	 *         attributes cannot be read, parsed, or written
 	 */
-	default void setDatasetAttributes(
-			final String datasetPath,
-			final DatasetAttributes datasetAttributes) throws N5Exception {
-
-		setAttributes(datasetPath, getConvertedDatasetAttributes(datasetAttributes).asMap());
-	}
+	void setDatasetAttributes(
+			String datasetPath,
+			DatasetAttributes datasetAttributes) throws N5Exception;
 
 	/**
 	 * Set the SemVer version of this container as specified in the
@@ -132,10 +157,13 @@ public interface N5Writer extends N5Reader {
 	}
 
 	/**
-	 * Creates a group (directory)
+	 * Creates a group. If the group already exists, nothing happens.
+	 * <p>
+	 * Recursively creates (non-existing) parent groups.
 	 *
 	 * @param groupPath the path
-	 * @throws N5Exception the exception
+	 * @throws N5Exception if the group cannot be created, e.g., because
+	 *         {@code groupPath} or one of its parents is a regular file
 	 */
 	void createGroup(String groupPath) throws N5Exception;
 
@@ -144,7 +172,7 @@ public interface N5Writer extends N5Reader {
 	 *
 	 * <p>
 	 * <code>{@link #remove(String) remove("")}</code> or
-	 * <code>{@link #remove(String) remove("")}</code> will delete this N5
+	 * <code>{@link #remove(String) remove("/")}</code> will delete this N5
 	 * container. Please note that no checks for safety will be performed,
 	 * e.g. <code>{@link #remove(String) remove("..")}</code> will try to
 	 * recursively delete the parent directory of this N5 container which
@@ -152,8 +180,10 @@ public interface N5Writer extends N5Reader {
 	 * is empty.
 	 *
 	 * @param groupPath group path
-	 * @return true if removal was successful, false otherwise
-	 * @throws N5Exception the exception
+	 * @return true if there is no group or dataset at {@code groupPath}
+	 *         afterwards (also if there was none before)
+	 * @throws N5Exception if {@code groupPath} cannot be removed (it may be
+	 *         partially removed)
 	 */
 	boolean remove(String groupPath) throws N5Exception;
 
@@ -173,22 +203,27 @@ public interface N5Writer extends N5Reader {
 	 * mandatory attributes only. The returned DatasetAttributes should be used
 	 * for future read/write operations on this dataset. It may not be the same
 	 * DatasetAttributes object that was provided, depending on the implementation.
+	 * <p>
+	 * Recursively creates (non-existing) parent groups.
+	 * <p>
+	 * If the dataset already exists, its mandatory attributes are replaced.
+	 * Other attributes and existing chunks are not changed, so changing, e.g.,
+	 * the data type or block size of a dataset that has chunks may make them
+	 * unreadable. Whether an existing group can become a dataset depends on the
+	 * format: in N5 every dataset is also a group, so the group becomes a
+	 * dataset. In Zarr a dataset cannot have children, so a group without
+	 * children becomes a dataset, and a group with children throws.
 	 *
 	 * @param datasetPath dataset path
 	 * @param datasetAttributes the dataset attributes
 	 * @return DatasetAttributes optimal attributes object to be used for read/write operations
-	 * @throws N5Exception
+	 * @throws N5Exception if the dataset cannot be created, e.g., because
+	 *         {@code datasetPath} or one of its parents is a regular file, or
+	 *         the stored attributes cannot be read or parsed
 	 */
-	default DatasetAttributes createDataset(
-			final String datasetPath,
-			final DatasetAttributes datasetAttributes) throws N5Exception {
-
-		final String normalPath = N5URI.normalizeGroupPath(datasetPath);
-		createGroup(normalPath);
-		final DatasetAttributes convertedDatasetAttributes = getConvertedDatasetAttributes(datasetAttributes);
-		setDatasetAttributes(normalPath, convertedDatasetAttributes);
-		return convertedDatasetAttributes;
-	}
+	DatasetAttributes createDataset(
+			String datasetPath,
+			DatasetAttributes datasetAttributes) throws N5Exception;
 
 	/**
 	 * Creates a dataset. This does not create any data but the path and
@@ -242,7 +277,7 @@ public interface N5Writer extends N5Reader {
 			final DataBlock<T>... chunks) throws N5Exception {
 
 		// default method is naive
-		DatasetAttributes convertedAttributes = getConvertedDatasetAttributes(datasetAttributes);
+		final DatasetAttributes convertedAttributes = getConvertedDatasetAttributes(datasetAttributes);
 		for (DataBlock<T> block : chunks) {
 			writeChunk(datasetPath, convertedAttributes, block);
 		}
@@ -338,6 +373,7 @@ public interface N5Writer extends N5Reader {
 	default boolean deleteBlock(
 			final String datasetPath,
 			final long... gridPosition) throws N5Exception {
+
 		final DatasetAttributes datasetAttributes = getDatasetAttributes(datasetPath);
 		return deleteBlock(datasetPath, datasetAttributes, gridPosition);
 	}
@@ -410,9 +446,10 @@ public interface N5Writer extends N5Reader {
 	 * @throws N5Exception if any of the chunks did exist but could not be deleted
 	 */
 	default boolean deleteChunks(
-			final String datasetPath,
-			final DatasetAttributes datasetAttributes,
-			final List<long[]> gridPositions) throws N5Exception {
+			String datasetPath,
+			DatasetAttributes datasetAttributes,
+			List<long[]> gridPositions) throws N5Exception {
+
 		boolean deleted = false;
 		for (long[] pos : gridPositions) {
 			deleted |= deleteChunk(datasetPath, datasetAttributes, pos);
@@ -436,6 +473,7 @@ public interface N5Writer extends N5Reader {
 			final DatasetAttributes datasetAttributes,
 			final long... gridPosition) throws N5Exception {
 
+		final DatasetAttributes convertedDatasetAttributes = getConvertedDatasetAttributes(datasetAttributes);
 		final ByteArrayOutputStream byteOutputStream = new ByteArrayOutputStream();
 		try (ObjectOutputStream out = new ObjectOutputStream(byteOutputStream)) {
 			out.writeObject(object);
@@ -444,6 +482,6 @@ public interface N5Writer extends N5Reader {
 		}
 		final byte[] bytes = byteOutputStream.toByteArray();
 		final DataBlock<?> dataBlock = new ByteArrayDataBlock(null, gridPosition, bytes);
-		writeChunk(datasetPath, datasetAttributes, dataBlock);
+		writeChunk(datasetPath, convertedDatasetAttributes, dataBlock);
 	}
 }

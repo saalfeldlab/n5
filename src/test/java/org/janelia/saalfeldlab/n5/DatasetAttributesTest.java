@@ -118,6 +118,40 @@ public class DatasetAttributesTest {
 	}
 
 	/**
+	 * withDimensions changes only the dimensions, and keeps everything else
+	 * (including sharding and codecs). Subclasses that do not override it
+	 * throw.
+	 */
+	@Test
+	public void testWithDimensions() {
+
+		final DatasetAttributes sharded = shardDatasetAttributes(new long[]{100, 200}, new int[]{64, 64}, new int[]{32, 32}, DataType.INT16);
+		final DatasetAttributes gzip = new DatasetAttributes(new long[]{100, 200}, new int[]{32, 32}, DataType.FLOAT32, new GzipCompression());
+		for (final DatasetAttributes attributes : new DatasetAttributes[]{sharded, gzip}) {
+			final long[] dimensions = {300, 400};
+			final DatasetAttributes resized = attributes.withDimensions(dimensions);
+			dimensions[0] = 0; // the copy does not share the array
+			assertEquals(DatasetAttributes.class, resized.getClass());
+			assertArrayEquals(new long[]{300, 400}, resized.getDimensions());
+			assertArrayEquals(new long[]{100, 200}, attributes.getDimensions());
+			assertArrayEquals(attributes.getBlockSize(), resized.getBlockSize());
+			assertArrayEquals(attributes.getChunkSize(), resized.getChunkSize());
+			assertEquals(attributes.getDataType(), resized.getDataType());
+			assertEquals(attributes.getDefaultValue(), resized.getDefaultValue());
+			assertEquals(attributes.isSharded(), resized.isSharded());
+			assertEquals(attributes.getBlockCodecInfo(), resized.getBlockCodecInfo());
+			assertArrayEquals(attributes.getDataCodecInfos(), resized.getDataCodecInfos());
+			assertArrayEquals(attributes.getDatasetCodecInfos(), resized.getDatasetCodecInfos());
+		}
+		assertTrue(sharded.withDimensions(new long[]{300, 400}).isSharded());
+
+		assertThrows(IllegalArgumentException.class, () -> gzip.withDimensions(new long[]{300}));
+
+		final DatasetAttributes subclass = new DatasetAttributes(new long[]{100, 200}, new int[]{32, 32}, DataType.FLOAT32) {};
+		assertThrows(UnsupportedOperationException.class, () -> subclass.withDimensions(new long[]{300, 400}));
+	}
+
+	/**
 	 * Test that validateBlockShardSizes method rejects invalid shard and block size combinations.
 	 */
 	@Test

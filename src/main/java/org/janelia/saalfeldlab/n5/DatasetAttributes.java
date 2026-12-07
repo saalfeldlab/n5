@@ -9,6 +9,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonSerializationContext;
 import com.google.gson.JsonSerializer;
 
+import java.util.StringJoiner;
 import org.janelia.saalfeldlab.n5.codec.BlockCodec;
 import org.janelia.saalfeldlab.n5.codec.BlockCodecInfo;
 import org.janelia.saalfeldlab.n5.codec.CodecInfo;
@@ -93,7 +94,7 @@ public class DatasetAttributes implements Serializable {
 		this.defaultValue = defaultValue == null ? JsonNull.INSTANCE : defaultValue;
 
 		this.blockCodecInfo = blockCodecInfo == null ? defaultBlockCodecInfo() : blockCodecInfo;
-		this.datasetCodecInfos = datasetCodecInfos;
+		this.datasetCodecInfos = datasetCodecInfos == null ? new DatasetCodecInfo[0] : datasetCodecInfos;
 
 		if (dataCodecInfos == null)
 			this.dataCodecInfos = new DataCodecInfo[0];
@@ -331,6 +332,43 @@ public class DatasetAttributes implements Serializable {
 		return Arrays.stream(position).mapToObj(Long::toString).collect(Collectors.joining("/"));
 	}
 
+	/**
+	 * Returns a copy of these {@code DatasetAttributes} with the given
+	 * {@code dimensions}. Everything else (block size, data type, fill value,
+	 * codecs, sharding, and any format-specific attributes of a subclass) is
+	 * kept.
+	 * <p>
+	 * Use this to change the dimensions of an existing dataset without losing
+	 * information, e.g.,
+	 * <pre>{@code
+	 * n5.setDatasetAttributes(path, n5.getDatasetAttributes(path).withDimensions(newDimensions));
+	 * }</pre>
+	 * <p>
+	 * Subclasses that add attributes must override this method (returning
+	 * their own type), otherwise it throws {@code UnsupportedOperationException}.
+	 *
+	 * @param dimensions
+	 * 		the new dimensions (same number of dimensions as before)
+	 *
+	 * @return a copy of these attributes with the given {@code dimensions}
+	 *
+	 * @throws IllegalArgumentException
+	 * 		if the number of dimensions differs
+	 * @throws UnsupportedOperationException
+	 * 		if called on a subclass that does not override this method
+	 */
+	public DatasetAttributes withDimensions(final long[] dimensions) {
+
+		// NB: A subclass that does not override this would silently lose its
+		// own attributes in the copy.
+		if (getClass() != DatasetAttributes.class)
+			throw new UnsupportedOperationException(getClass().getName() + " does not override withDimensions");
+
+		if (dimensions.length != getNumDimensions())
+			throw new IllegalArgumentException("Expected " + getNumDimensions() + " dimensions, but got " + dimensions.length);
+		return new DatasetAttributes(dimensions.clone(), blockSize, dataType, defaultValue, blockCodecInfo, datasetCodecInfos, dataCodecInfos);
+	}
+
 	public HashMap<String, Object> asMap() {
 
 		final HashMap<String, Object> map = new HashMap<>();
@@ -449,6 +487,8 @@ public class DatasetAttributes implements Serializable {
 				return null;
 
 			final long[] dimensions = context.deserialize(obj.get(DIMENSIONS_KEY), long[].class);
+			if (dimensions == null)
+				throw new JsonParseException("Invalid " + DIMENSIONS_KEY + ": " + obj.get(DIMENSIONS_KEY));
 			final int[] blockSize = context.deserialize(obj.get(BLOCK_SIZE_KEY), int[].class);
 
 			final DataType dataType = context.deserialize(obj.get(DATA_TYPE_KEY), DataType.class);
@@ -464,10 +504,14 @@ public class DatasetAttributes implements Serializable {
 				}
 			} else if (obj.has(COMPRESSION_KEY)) {
 				final Compression compression = CompressionAdapter.getJsonAdapter().deserialize(obj.get(COMPRESSION_KEY), Compression.class, context);
+				if (compression == null)
+					throw new JsonParseException("Invalid " + COMPRESSION_KEY + ": " + obj.get(COMPRESSION_KEY));
 				dataCodecs = new DataCodecInfo[]{compression};
 				blockCodecInfo = new N5BlockCodecInfo();
 			} else if (obj.has(compressionTypeKey)) {
 				final Compression compression = getCompressionVersion0(obj.get(compressionTypeKey).getAsString());
+				if (compression == null)
+					throw new JsonParseException("Unknown " + compressionTypeKey + ": " + obj.get(compressionTypeKey));
 				dataCodecs = new DataCodecInfo[]{compression};
 				blockCodecInfo = new N5BlockCodecInfo();
 			} else {
@@ -512,5 +556,20 @@ public class DatasetAttributes implements Serializable {
 			}
 			return null;
 		}
+	}
+
+	@Override
+	public String toString() {
+		return new StringJoiner(", ", DatasetAttributes.class.getSimpleName() + "[", "]")
+				.add("blockCodecInfo=" + blockCodecInfo)
+				.add("dimensions=" + Arrays.toString(dimensions))
+				.add("chunkSize=" + Arrays.toString(chunkSize))
+				.add("blockSize=" + Arrays.toString(blockSize))
+				.add("dataType=" + dataType)
+				.add("defaultValue=" + defaultValue)
+				.add("dataCodecInfos=" + Arrays.toString(dataCodecInfos))
+				.add("datasetCodecInfos=" + Arrays.toString(datasetCodecInfos))
+				.add("access=" + access)
+				.toString();
 	}
 }

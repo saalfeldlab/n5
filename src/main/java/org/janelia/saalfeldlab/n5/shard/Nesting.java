@@ -296,6 +296,14 @@ public class Nesting {
 			if (datasetSize == null) {
 				datasetSizeInChunks = null;
 			} else {
+				if (datasetSize.length != numDimensions)
+					throw new IllegalArgumentException(
+							String.format("Dataset size has a different length than block sizes (%d vs %d)",
+									datasetSize.length, numDimensions));
+				for (int d = 0; d < numDimensions; ++d)
+					if (datasetSize[d] < 0)
+						throw new IllegalArgumentException(
+								String.format("Dataset size (%d) is negative for dimension %d.", datasetSize[d], d));
 				datasetSizeInChunks = new long[numDimensions];
 				Arrays.setAll(datasetSizeInChunks, d -> (datasetSize[d] + blockSizes[0][d] - 1) / blockSizes[0][d]);
 			}

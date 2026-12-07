@@ -10,6 +10,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -132,17 +133,27 @@ public interface N5Reader extends AutoCloseable {
 			return s.toString();
 		}
 
+		/**
+		 * Versions are equal if they are of the same class, and have the same
+		 * major, minor, patch, and suffix. (Subclasses represent different
+		 * version schemes. {@code ZarrVersion 2} is not equal to N5 {@code Version 2.0.0})
+		 */
 		@Override
 		public boolean equals(final Object other) {
 
-			if (other instanceof Version) {
-				final Version otherVersion = (Version)other;
-				return (major == otherVersion.major) &
-						(minor == otherVersion.minor) &
-						(patch == otherVersion.patch) &
-						(suffix.equals(otherVersion.suffix));
-			} else
+			if (other == null || other.getClass() != getClass())
 				return false;
+			final Version otherVersion = (Version)other;
+			return (major == otherVersion.major) &
+					(minor == otherVersion.minor) &
+					(patch == otherVersion.patch) &
+					(suffix.equals(otherVersion.suffix));
+		}
+
+		@Override
+		public int hashCode() {
+
+			return Objects.hash(getClass(), major, minor, patch, suffix);
 		}
 
 		/**
@@ -313,7 +324,7 @@ public interface N5Reader extends AutoCloseable {
 			final DatasetAttributes datasetAttributes,
 			final List<long[]> gridPositions) throws N5Exception {
 
-		DatasetAttributes convertedDatasetAttributes = getConvertedDatasetAttributes(datasetAttributes);
+		final DatasetAttributes convertedDatasetAttributes = getConvertedDatasetAttributes(datasetAttributes);
 		final ArrayList<DataBlock<T>> blocks = new ArrayList<>();
 		for( final long[] p : gridPositions )
 			blocks.add(readChunk(pathName, convertedDatasetAttributes, p));
@@ -374,8 +385,7 @@ public interface N5Reader extends AutoCloseable {
 
 	/**
 	 * Load a {@link DataBlock} as a {@link Serializable}. The offset is given
-	 * in
-	 * {@link DataBlock} grid coordinates.
+	 * in {@link DataBlock} grid coordinates.
 	 *
 	 * @param dataset
 	 *            the dataset path
@@ -396,7 +406,7 @@ public interface N5Reader extends AutoCloseable {
 			final DatasetAttributes attributes,
 			final long... gridPosition) throws N5Exception, ClassNotFoundException {
 
-		DatasetAttributes convertedDatasetAttributes = getConvertedDatasetAttributes(attributes);
+		final DatasetAttributes convertedDatasetAttributes = getConvertedDatasetAttributes(attributes);
 		final DataBlock<byte[]> block = readChunk(dataset, convertedDatasetAttributes, gridPosition);
 		if (block == null)
 			return null;
@@ -575,11 +585,7 @@ public interface N5Reader extends AutoCloseable {
 	}
 
 	/**
-	 * Helper method to recursively list all groups and datasets. This method is not part of the
-	 * public API and is accessible only because Java 8 does not support private
-	 * interface methods yet.
-	 * <p>
-	 * TODO make private when committing to Java versions newer than 8
+	 * Helper method to recursively list all groups and datasets.
 	 *
 	 * @param n5           the n5 reader
 	 * @param pathName     the base group path
@@ -589,7 +595,7 @@ public interface N5Reader extends AutoCloseable {
 	 * @throws N5Exception
 	 * 				an exception is thrown if pathName is not a valid group
 	 */
-	static ArrayList<String> deepList(
+	private static ArrayList<String> deepList(
 			final N5Reader n5,
 			final String pathName,
 			final boolean datasetsOnly,
@@ -786,11 +792,7 @@ public interface N5Reader extends AutoCloseable {
 	}
 
 	/**
-	 * Helper method for parallel deep listing. This method is not part of the
-	 * public API and is accessible only because Java 8 does not support private
-	 * interface methods yet.
-	 *
-	 * TODO make private when committing to Java versions newer than 8
+	 * Helper method for parallel deep listing.
 	 *
 	 * @param n5
 	 *            the n5 reader
@@ -805,7 +807,7 @@ public interface N5Reader extends AutoCloseable {
 	 * @param datasetFutures
 	 *            result futures
 	 */
-	static void deepListHelper(
+	private static void deepListHelper(
 			final N5Reader n5,
 			final String path,
 			final boolean datasetsOnly,
@@ -838,12 +840,17 @@ public interface N5Reader extends AutoCloseable {
 	}
 
 	/**
-	 * List all attributes and their class of a group.
+	 * List all top-level attributes of a group or dataset, and the class
+	 * inferred from each attribute's value.
+	 * <p>
+	 * A path that is not a group or dataset returns an empty map, the same as
+	 * a group or dataset without attributes.
 	 *
 	 * @param pathName
-	 *            group path
-	 * @return a map of attribute keys to their inferred class
-	 * @throws N5Exception if an error occurred during listing
+	 *            group or dataset path
+	 * @return a map of attribute names to their inferred class
+	 * @throws N5Exception
+	 *             if the attributes cannot be read or parsed
 	 */
 	Map<String, Class<?>> listAttributes(String pathName) throws N5Exception;
 
