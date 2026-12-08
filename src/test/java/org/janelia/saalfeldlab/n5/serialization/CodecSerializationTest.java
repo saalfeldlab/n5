@@ -10,7 +10,6 @@ import org.janelia.saalfeldlab.n5.codec.BytesCodecTests.BitShiftBytesCodec;
 import org.janelia.saalfeldlab.n5.codec.CodecInfo;
 import org.janelia.saalfeldlab.n5.codec.DataCodecInfo;
 import org.janelia.saalfeldlab.n5.codec.IdentityCodec;
-import org.janelia.saalfeldlab.n5.zarr.v3.ZarrV3Compressor;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -82,7 +81,7 @@ public class CodecSerializationTest {
 
 		codecsDeserialized = gson.fromJson(expected, CodecInfo[].class);
 		assertEquals("codecs length not 1", 1, codecsDeserialized.length);
-		assertTrue("second codec not gzip", codecsDeserialized[0] instanceof ZarrV3Compressor.Gzip);
+		assertTrue("second codec not gzip", codecsDeserialized[0] instanceof GzipCompression);
 	}
 
 }

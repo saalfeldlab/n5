@@ -151,7 +151,6 @@
 		<n5-spec.version>4.0.0</n5-spec.version>
 
 		<!-- Only used for test scope -->
-		<n5-universe.version>3.0.0</n5-universe.version>
 		<n5-aws-s3.version>5.0.0</n5-aws-s3.version>
 		<n5-blosc.version>2.0.0</n5-blosc.version>
 		<n5-google-cloud.version>6.0.0</n5-google-cloud.version>
@@ -198,17 +197,6 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
-			<groupId>org.janelia.saalfeldlab</groupId>
-			<artifactId>n5-universe</artifactId>
-			<exclusions>
-				<exclusion>
-					<groupId>org.janelia.saalfeldlab</groupId>
-					<artifactId>n5</artifactId>
-				</exclusion>
-			</exclusions>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
 			<groupId>net.imagej</groupId>
 			<artifactId>ij</artifactId>
 			<scope>test</scope>
@@ -221,11 +209,6 @@
 		<dependency>
 			<groupId>net.imglib2</groupId>
 			<artifactId>imglib2-ij</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>cisd</groupId>
-			<artifactId>jhdf5</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
