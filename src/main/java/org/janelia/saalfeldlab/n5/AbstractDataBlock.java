@@ -23,7 +23,11 @@ public abstract class AbstractDataBlock<T> implements DataBlock<T> {
 			final T data,
 			final ToIntFunction<T> numElements) {
 
+		// Defensively clone size so that modification of the instance by the caller do 
+		// not affect this data block.
+		// must null check since OBJECT mode always passes null size to blocks
 		this.size = size == null ? null : size.clone();
+
 		this.gridPosition = gridPosition;
 		this.data = data;
 		this.numElements = numElements;
