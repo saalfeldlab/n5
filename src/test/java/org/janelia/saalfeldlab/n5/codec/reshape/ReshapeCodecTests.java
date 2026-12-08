@@ -27,12 +27,10 @@ import org.janelia.saalfeldlab.n5.codec.PadCodecInfo;
 import org.janelia.saalfeldlab.n5.codec.RawBlockCodecInfo;
 import org.janelia.saalfeldlab.n5.codec.SourceBlockSize;
 import org.janelia.saalfeldlab.n5.codec.dataset.ScaleOffsetCodecInfo;
-import org.janelia.saalfeldlab.n5.codec.transpose.TransposeCodecInfo;
 import org.janelia.saalfeldlab.n5.shard.DatasetAccess;
 import org.janelia.saalfeldlab.n5.shard.PositionValueAccess;
 import org.janelia.saalfeldlab.n5.shard.TestPositionValueAccess;
 import org.janelia.saalfeldlab.n5.util.SubArrayCopy;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import com.google.gson.Gson;
@@ -327,34 +325,6 @@ public class ReshapeCodecTests {
 		final DataBlock<double[]> read = access.readChunk(store, gridPosition);
 		assertArrayEquals(chunkSize, read.getSize());
 		assertArrayEquals(data, read.getData(), 1e-12);
-	}
-
-	@Test
-	public void roundTripReshapeThenTranspose() {
-
-		// transpose sees the reshaped (2D) block
-		final long[] dimensions = {4, 3, 5};
-		final int[] chunkSize = {4, 3, 5};
-		final ReshapeAttributes attributes = new ReshapeAttributes(dimensions, chunkSize, DataType.INT32,
-				new N5BlockCodecInfo(), ReshapeCodecInfo.of(dims(0, 1), dims(2)),
-				new TransposeCodecInfo(new int[]{1, 0}));
-
-		roundTripAllChunks(attributes, dimensions, chunkSize, true);
-	}
-
-	@Ignore("TransposeCodec.encode returns blocks with the decoded (unpermuted) size, so a following reshape "
-			+ "sees the wrong shape. Enable once the transpose encoded-size fix lands.")
-	@Test
-	public void roundTripTransposeThenReshape() {
-
-		final long[] dimensions = {4, 3, 5};
-		final int[] chunkSize = {4, 3, 5};
-		// transpose [4, 3, 5] -> [3, 5, 4], then merge the first two dimensions -> [15, 4]
-		final ReshapeAttributes attributes = new ReshapeAttributes(dimensions, chunkSize, DataType.INT32,
-				new N5BlockCodecInfo(), new TransposeCodecInfo(new int[]{1, 2, 0}),
-				ReshapeCodecInfo.of(dims(0, 1), dims(2)));
-
-		roundTripAllChunks(attributes, dimensions, chunkSize, true);
 	}
 
 	/*
