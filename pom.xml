@@ -145,9 +145,6 @@
 		<license.skipUpdateLicense>true</license.skipUpdateLicense>
 		<license.skipUpdateProjectLicense>true</license.skipUpdateProjectLicense>
 
-        <!-- REMOVE AFTER ALPHA RELEASE -->
-        <maven.javadoc.skip>true</maven.javadoc.skip>
-
 		<!-- NB: Deploy releases to the SciJava Maven repository. -->
 		<releaseProfiles>sign,deploy-to-scijava</releaseProfiles>
 

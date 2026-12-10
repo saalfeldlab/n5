@@ -83,7 +83,7 @@ public interface DatasetCodecInfo extends CodecInfo {
 	 * <p>
 	 * The default implementation is the identity, which is correct for every
 	 * type-preserving codec. Only a codec that converts between data types (such as
-	 * {@link CastValueCodec}) needs to override it.
+	 * {@link org.janelia.saalfeldlab.n5.codec.dataset.CastValueCodecInfo}) needs to override it.
 	 *
 	 * @param dataType
 	 *            the data type of the source blocks passed to encode
